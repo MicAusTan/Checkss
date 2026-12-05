@@ -53,7 +53,7 @@ function refreshModeBtn() {
   const t = document.createElement('span'); t.className = 'mbt'; const n = document.createElement('div'); n.textContent = MODES[k].name; t.appendChild(n); const sub = document.createElement('div'); sub.className = 'mbs'; sub.textContent = modeCount(k) + ' players · ' + (MODE_DESC[k] || ''); t.appendChild(sub); b.appendChild(t);
   const c = document.createElement('span'); c.className = 'mbc'; c.textContent = (typeof isHost !== 'undefined' && isHost) ? '' : 'Change ▾'; b.appendChild(c);
 }
-$('modeBtn').onclick = () => { if (typeof isHost !== 'undefined' && isHost) { $('lobbyMsg').textContent = 'This room is already set up for ' + MODES[$('modeSel').value].name + '. Leave the room to pick a different game.'; return; } $('modeSearch').value = ''; renderModeCards(); $('modeModal').classList.remove('hidden'); $('modeSearch').focus(); };
+$('modeBtn').onclick = () => { if (typeof isHost !== 'undefined' && isHost) { notice('This room is already set up for ' + MODES[$('modeSel').value].name + '. Leave the room to pick a different game.'); return; } $('modeSearch').value = ''; renderModeCards(); $('modeModal').classList.remove('hidden'); $('modeSearch').focus(); };
 $('modeSearch').oninput = renderModeCards; $('modeClose').onclick = () => $('modeModal').classList.add('hidden');
 $('modeModal').addEventListener('click', e => { if (e.target === $('modeModal')) $('modeModal').classList.add('hidden'); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('modeModal').classList.add('hidden'); });
@@ -550,3 +550,6 @@ function renderMulti() {
   if (A4) $('history').textContent = a4ScoreLine() + '   |   ' + $('history').textContent;
 }
 
+
+// A small transient note in the bottom-left corner (where error notices appear), for things that are not errors and must not replace what is on screen.
+function notice(text) { let n = document.getElementById('notice'); if (!n) { n = document.createElement('div'); n.id = 'notice'; document.body.appendChild(n); } n.textContent = text; n.className = 'show'; clearTimeout(n._t); n._t = setTimeout(() => { n.className = ''; }, 3800); }

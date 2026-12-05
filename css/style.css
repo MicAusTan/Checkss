@@ -74,7 +74,7 @@
   .animdot { position:fixed; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:#fff3b0; box-shadow:0 0 10px 4px #ffb300; pointer-events:none; z-index:41; }
   #topRight { position:fixed; top:10px; right:14px; display:flex; gap:8px; align-items:center; z-index:50; }
   .iconbtn svg { width:1.15em; height:1.15em; display:block; } .gtools { display:flex; gap:6px; margin:4px 0; } .gtools .iconbtn:not(.hidden) { display:inline-flex; }
-  #menuBtn { display:none; } body:has(#game:not(.hidden)) #menuBtn { display:inline-flex; }
+  #menuBtn { display:none; } body:has(#game:not(.hidden)) #menuBtn, body:has(#practice:not(.hidden)) #menuBtn { display:inline-flex; }
   .iconbtn { margin:0; padding:6px 11px; font-size:1.05rem; line-height:1; } .iconbtn.dclose { background:var(--line); }
   .profchip { margin:0; padding:3px 12px 3px 4px; display:flex; align-items:center; gap:7px; background:var(--panel); border:1px solid var(--line); border-radius:20px; max-width:190px; }
   #profName { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.9rem; }
@@ -446,3 +446,7 @@
 /* mode previews keep their proportions (wide boards like Austang Grand were squashed into a square) */
 .mcard canvas, #modeBtn canvas { object-fit:contain; }
 #chatLog { resize:vertical; }
+
+#notice { position:fixed; left:10px; bottom:10px; z-index:99990; max-width:min(420px, calc(100vw - 20px)); background:var(--panel2); color:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 12px; font-size:13px; line-height:1.35; box-shadow:0 6px 20px #0008; opacity:0; pointer-events:none; transition:opacity .2s; } #notice.show { opacity:1; }
+
+body:has(#practice:not(.hidden)) #gsBox { display:none !important; }      /* game options never show over Practice, analysis or review */

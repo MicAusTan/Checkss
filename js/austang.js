@@ -54,7 +54,8 @@ function updateAustUI() {
   const op = (MODES[v] && MODES[v].opts) || [];
   tcAllowed = clkOk(v); $('gsClock').classList.toggle('hidden', !tcAllowed); fillClockSel(v);
   const colOk = !!MODES[v] && !MODES[v].multi && !room; $('gsColor').classList.toggle('hidden', !colOk);      // (a guest has no mode picker: v is empty)
-  $('gsBox').classList.toggle('hidden', !op.length && !tcAllowed && !colOk);
+  { const onLobby = !$('lobby').classList.contains('hidden'), practiceOn = !!$('practice') && !$('practice').classList.contains('hidden');      // the options only belong on the lobby or in a room, never over Practice or other screens
+    $('gsBox').classList.toggle('hidden', practiceOn || !(onLobby || room) || (!op.length && !tcAllowed && !colOk)); }
   $('gsDrop').classList.toggle('hidden', !op.includes('drop'));
   $('gsFog').classList.toggle('hidden', !op.includes('fog'));
   $('gsTeams').classList.toggle('hidden', !op.includes('teams'));

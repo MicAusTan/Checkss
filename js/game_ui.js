@@ -318,7 +318,8 @@ function initCylEvents() {
 
 // ---- zoomable board (used by both Infinite boards) ----
 const boardPx = () => { const m = $('gameMain'), w = m ? m.clientWidth : 0; return w > 100 ? w : Math.min(innerWidth - 32, 480); };      // pixel width of the board column
-$('menuBtn').onclick = async () => { const live = game && !ended() && !spectating; if (live && !(await askConfirm('Leave this game and go back to the main menu? The game will be abandoned.', 'Leave game', true))) return; location.href = location.pathname; };
+$('menuBtn').onclick = async () => { if ($('practice') && !$('practice').classList.contains('hidden')) { const b = Array.from($('practice').querySelectorAll('button')).find(x => /^(back to )?menu$/i.test(x.textContent.trim())); if (b) b.click(); else location.href = location.pathname; return; }      // in Practice the Menu button works too: it presses Practice's own
+  const live = game && !ended() && !spectating; if (live && !(await askConfirm('Leave this game and go back to the main menu? The game will be abandoned.', 'Leave game', true))) return; location.href = location.pathname; };
 new MutationObserver(() => { if (!$('game').classList.contains('hidden')) requestAnimationFrame(() => { if (game) render(); }); }).observe($('game'), { attributes: true, attributeFilter: ['class'] });
 let rzT = 0; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (game && !$('game').classList.contains('hidden')) render(); }, 150); });
 function layoutGame() {                         // tells CSS how tall the board is relative to its width, so it can fill the window height

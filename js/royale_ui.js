@@ -7,8 +7,22 @@
    Ctrl+1..5 saves a group, 1..5 recalls it. King: Send / Recall. Built so a stub DOM can drive it (tests/royale_ui.test.js): elements come from createElement
    and are kept in variables, no innerHTML templates (innerHTML is only used to drop an icon SVG into a span). */
 const RoyaleUI = (() => {
-  const GLYPH = { p: '\u265F', n: '\u265E', b: '\u265D', r: '\u265C', q: '\u265B', k: '\u265A', '\u03b3': '\u03b3', ph: '\u265F\u265F\u265F', surge: '\u26A1', stampede: '\u2733', zug: '\u2744', barr: '\u25A6', fortress: '\u265A', bastion: '\u2656' };
-  const HOT = ['Q', 'W', 'E', 'R'], SPELL_COL = { surge: '255,210,60', stampede: '255,140,40', zug: '90,200,255', barr: '150,100,50' };
+  const GLYPH = { p: '\u265F', n: '\u265E', b: '\u265D', r: '\u265C', q: '\u265B', k: '\u265A', '\u03b3': '\u03b3', '\u03c1': '\u03c1', '\u03c8': '\u03c8', '\u03be': '\u03be', '\u03bd': '\u03bd', '\u03c0': '\u03c0', '\u03c5': '\u03c5', haste: '\u00BB', skewer: '\u2195', sanct: '\u271A', ph: '\u265F\u265F\u265F', phb: '\u03c1\u03c1\u03c1', surge: '\u26A1', stampede: '\u2733', zug: '\u2744', barr: '\u25A6', fortress: '\u265A', bastion: '\u2656' };
+  // ---- keys: every action has a binding like 'KeyZ', 'Shift+KeyZ' or 'Ctrl+Digit1' (physical keys, so other keyboard layouts keep the same positions). Players can rebind them in Options > Controls.
+  const KEY_ACTIONS = [['card1', 'Play card 1', 'Digit1'], ['card2', 'Play card 2', 'Digit2'], ['card3', 'Play card 3', 'Digit3'], ['card4', 'Play card 4', 'Digit4'],
+    ['ability1', 'Royal ability 1 (royals are not in the game yet)', 'KeyQ'], ['ability2', 'Royal ability 2', 'KeyW'], ['ability3', 'Royal ability 3', 'KeyE'], ['ultimate', 'Royal ultimate', 'KeyR'],
+    ['selectAll', 'Select all your pieces', 'KeyA'], ['deselect', 'Deselect', 'KeyS'],
+    ['attack', 'Attack order', 'KeyZ'], ['hold', 'Hold order', 'KeyX'], ['move', 'Move order (then click a square)', 'KeyC'], ['focus', 'Focus order (hover an enemy, or then click / drag)', 'KeyV'], ['promote', 'Promote order (pawns)', 'KeyP'],
+    ['deployAttack', 'New pieces start in Attack', 'Shift+KeyZ'], ['deployHold', 'New pieces start in Hold', 'Shift+KeyX'], ['guide', 'Open or close the guide', 'KeyG']];
+  [1, 2, 3, 4, 5].forEach(n => { KEY_ACTIONS.push(['save' + n, 'Save selection as group ' + n, 'Ctrl+Digit' + n]); KEY_ACTIONS.push(['recall' + n, 'Recall group ' + n, 'Shift+Digit' + n]); });
+  const MODKEYS = ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'];
+  const bindingOf = id => { const o = settings && settings.keys; if (o && typeof o[id] === 'string') return o[id]; const a = KEY_ACTIONS.find(x => x[0] === id); return a ? a[2] : ''; };
+  const actionFor = e => { const b = bindingOfEvent(e); const a = KEY_ACTIONS.find(x => bindingOf(x[0]) === b); return a ? a[0] : null; };
+  const keyLabel = b => (!b ? 'none' : b.replace(/Key([A-Z])$/, '$1').replace(/Digit(\d)$/, '$1').replace(/^Ctrl\+/, 'Ctrl+'));
+  const lab = id => keyLabel(bindingOf(id));
+  function codeOfEvent(e) { if (e.code) return e.code; const k = e.key || ''; if (/^[a-z]$/i.test(k)) return 'Key' + k.toUpperCase(); if (/^[0-9]$/.test(k)) return 'Digit' + k; if (k === ' ') return 'Space'; return k.length === 1 ? k : k.charAt(0).toUpperCase() + k.slice(1); }
+  const bindingOfEvent = e => ((e.ctrlKey || e.metaKey) ? 'Ctrl+' : '') + (e.shiftKey ? 'Shift+' : '') + codeOfEvent(e);
+  const SPELL_COL = { skewer: '255,90,90', sanct: '250,245,160', haste: '120,230,120', surge: '255,210,60', stampede: '255,140,40', zug: '90,200,255', barr: '150,100,50' };
   const CAMEL = '\u03b3', LIGHT = '#f4f1e6', DARK = '#222';
   // Icons for the cards and towers that no other mode has (24x24, currentColor, same style as the existing set). Pieces use the existing icons through art() in js/skins.js.
   const NEW_ICONS = {
@@ -20,14 +34,28 @@ const RoyaleUI = (() => {
     fortress: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 21.500V7h3.600v3h2V4h2.800v3h2.200V4h2.800v6h2V7h3.600v14.500z" fill="currentColor"/><path d="M9.800 21.500v-5.200a2.200 2.200 0 0 1 4.400 0v5.200z" fill="#000a"/></svg>',
     bastion: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 21.500V8.500H8V5.500h2.500v3h3v-3H16v3h2.500v13z" fill="currentColor"/><path d="M10.200 21.500v-4a1.800 1.800 0 0 1 3.600 0v4z" fill="#000a"/></svg>'
   };
+  NEW_ICONS.haste = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l8 7-8 7z" fill="currentColor"/><path d="M12 5l8 7-8 7z" fill="currentColor"/></svg>';
+  NEW_ICONS.skewer = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l4 5h-3v10h3l-4 5-4-5h3V7H8z" fill="currentColor"/></svg>';
+  NEW_ICONS.sanct = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" fill="currentColor"/></svg>';
+  NEW_ICONS.phb = NEW_ICONS.ph.replace('aria-hidden="true">', 'aria-hidden="true"><path d="M3 22L21 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/>');
   const CARD_TEXT = {
     p: 'Cheap swarm piece. Marches forward and hits diagonally forward. It cannot attack an enemy standing right in front of it.',
     n: 'Charges for the Fortress, leaping over everything. Strikes from where it stands. Takes no orders.',
     b: 'Zig-zags up the board along diagonals. To attack it slides next to its target (up to 3 squares away) and hits it; a kill puts it on the target\u2019s square.',
-    r: 'Goes straight for the towers along files and ranks. It slides next to its target and hits it; a kill puts it on the target\u2019s square. Takes no orders.',
+    r: 'Goes straight for the towers along files and ranks. It slides next to its target and hits it; a kill puts it on the target\u2019s square. Takes only the Hold order.',
     q: 'The big hunter: goes after the most valuable piece, then the towers. Slides next to its target before it hits.',
     '\u03b3': 'Fast flanker: leaps (3,1) along the edge files, picks off weak pieces, then hits towers. Strikes from where it stands. Takes no orders.',
+    '\u03c1': 'The easy pawn variant. Steps diagonally forward and hits straight ahead, so it can kill a pawn standing in front of it. A pawn on its diagonal can hit it, and it cannot answer. Two Berolinas facing each other trade.',
+    '\u03be': 'Tower raider. Leaps exactly 2 squares diagonally, over pieces, the river and Barricades, and ignores pieces completely: it only hits towers. Dodges one tower shot every 5 s and leaps away for free. Can never hit an adjacent square, and the square you deploy it on fixes which quarter of the board it can ever stand on.',
+    '\u03c8': 'Slow tank. Steps one square in a straight line every 1 s but attacks only every 2 s (the first piece with two intervals). Hits hard for its size, and holds a lane.',
+    phb: 'Three Berolina Pawns side by side on one rank. Same formation rules as the Phalanx. Berolinas count as their own pawn type for promotion: a Pawn and a Berolina can each have a promoted Queen alive.',
     ph: 'Three pawns side by side on one rank. If one of the three squares would be out of bounds or blocked, the formation slides one square over so all three fit.',
+    skewer: 'A strip 1 square wide and 7 long, running forward along a file from the square you pick. It lands after half a second and stays live for 1 s: every enemy piece standing on it, or stepping onto it, takes 2 damage once. Pieces only (towers are not hit), and your own pieces are safe.',
+    sanct: 'Heals every friendly piece in a 3x3 area by 2 Health (up to its maximum). The King and towers are not healed.',
+    haste: 'Friendly pieces in a 5x5 area act 1.5x as often for 6 s (their intervals shrink by a third). A hasted pawn no longer trades with an ordinary pawn: speed decides the duel.',
+    '\u03c0': 'Building. Never moves. Shoots the nearest enemy piece within 4 squares (any direction, over anything) every 1.5 s. It never shoots towers. Disappears after 30 s. Enemy pieces can attack it like any piece.',
+    '\u03c5': 'Siege building. Never moves. Shells enemy towers 2 to 6 squares away every 3 s, or pieces if no tower is in range. Cannot hit anything closer than 2 squares. Outranges every tower, so the answer to it is a fast piece that reaches it. Disappears after 25 s.',
+    '\u03bd': 'Tower-shy hunter. Rides the knight jump along a line (up to 2 jumps) and strikes from where it stands. It hunts pieces only, never steps into the fire of an enemy tower, ignores towers, and will not hit a piece that stands under tower fire. A defender and Queen-counter, not a win condition.',
     surge: 'Every friendly piece in a 3x3 area gets one free action right away (its cooldown is not reset).',
     stampede: 'Like Surge, but a 5x5 area.',
     zug: 'Freezes enemy pieces in a 3x3 area for 2.5 s. Frozen pieces can still be hit.',
@@ -41,6 +69,12 @@ const RoyaleUI = (() => {
     r: 'Towers: the Fortress first, then Bastions. It only hits pieces that block its way. With no towers left it hunts the enemy King.',
     q: 'The most valuable piece (highest Material cost) in reach, then towers; otherwise the nearest enemy, then the Fortress.',
     '\u03b3': 'Weak pieces (Health 1 or 2) first, then towers; otherwise it runs along the edge files to the Fortress.',
+    '\u03c1': 'The weakest piece straight ahead, then a tower straight ahead; otherwise it steps diagonally toward the enemy Fortress\u2019s file (and toward a bridge before the river). Promotes on the back rank like a pawn.',
+    '\u03be': 'A tower in leap reach; otherwise it leaps toward a square from which it can hit the Fortress, along its own quarter of the board. Pieces are ignored.',
+    '\u03c8': 'The weakest adjacent piece, then an adjacent tower; otherwise it plods toward the Fortress.',
+    '\u03c0': 'The nearest enemy piece within 4 squares (the weakest on a tie).',
+    '\u03c5': 'The Fortress, then the nearest tower in range, then the nearest piece 2 to 6 squares away.',
+    '\u03bd': 'The most valuable piece in riding reach that is not under enemy tower fire; otherwise it closes in on the nearest such piece by a path that stays out of tower range. With nothing to hunt it waits.',
     k: 'The weakest piece next to him, then an adjacent tower; otherwise he walks to the square you sent him to.',
     fortress: 'The most valuable piece in range (highest Material cost; the King counts as most valuable). Ties: lowest Health, then nearest.',
     bastion: 'The most valuable piece in range (highest Material cost). Ties: lowest Health, then nearest.'
@@ -51,15 +85,20 @@ const RoyaleUI = (() => {
   const block = r => { const o = []; for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) o.push([x, y]); return o; };
   const PATTERN = {
     p: { mv: [[0, 1]], at: [[1, 1], [-1, 1]] }, n: { mv: KN_ }, b: { mv: rays(DIAG, 3) }, r: { mv: rays(ORTH, 3) }, q: { mv: rays(ORTH.concat(DIAG), 3) }, '\u03b3': { mv: CAM_ },
+    '\u03c0': { at: [[0, 2], [2, 0], [-2, 0], [0, -2], [2, 2], [-2, 2], [2, -2], [-2, -2]] }, '\u03c5': { at: [[0, 2], [2, 0], [-2, 0], [0, -2], [2, 2], [-2, 2], [2, -2], [-2, -2]] },
+    skewer: { dep: [[0, 0], [0, 1], [0, 2], [0, 3]] }, sanct: { dep: block(1) },
+    '\u03bd': { mv: rays(KN_.map(d => d), 1).concat(KN_.map(d => [d[0] * 2, d[1] * 2])) }, haste: { dep: block(2) },
+    '\u03c1': { mv: [[1, 1], [-1, 1]], at: [[0, 1]] }, '\u03be': { mv: [[2, 2], [2, -2], [-2, 2], [-2, -2]] }, '\u03c8': { mv: ORTH }, phb: { dep: [[-1, 0], [0, 0], [1, 0]] },
     k: { mv: ORTH.concat(DIAG) }, ph: { dep: [[-1, 0], [0, 0], [1, 0]] }, surge: { dep: block(1) }, stampede: { dep: block(2) }, zug: { dep: block(1) }, barr: { dep: [[-1, 0], [0, 0], [1, 0]] }
   };
-  const DEFAULT_SETTINGS = { cd: false, hp: true, flash: true, nums: true, sound: true, lowWarn: true, fb: true, autoRecall: false, boardTheme: 'same' };      // YOUR options: how the screen looks and sounds on this device
+  const DEFAULT_SETTINGS = { cd: false, hp: true, flash: true, nums: true, sound: true, lowWarn: true, fb: true, autoRecall: false, deselectAfter: true, boardTheme: 'same' };      // YOUR options: how the screen looks and sounds on this device
   const DEFAULT_GAME = { orderCd: 2, kingHeal: 'normal' };                                          // GAME options: rules of the matches you start (set on the Play screen)
   const SETTING_TEXT = {
     cd: ['Cooldown bars under pieces', 'Shows how soon each piece acts again. Off by default.'], hp: ['Health bars', 'Black-and-white health bars on pieces with more than 1 Health.'],
     flash: ['Attack effects', 'Slashes, shots, flashes and rings where things are hit or destroyed.'], nums: ['Damage numbers', 'Small numbers float up when something takes damage.'],
     sound: ['Sounds', 'Uses the game sound setting too.'], lowWarn: ['Low-health warning', 'Flashes the screen when your Fortress drops to 30%.'],
     fb: ['Promotion fall-back', 'ON: a pawn whose chosen piece is already alive takes the best available one. OFF: it waits on the back rank.'],
+    deselectAfter: ['Deselect after an order', 'ON (default): your selection clears once you give an order. OFF: the pieces stay selected so you can keep ordering them.'],
     autoRecall: ['Auto-recall the King', 'Recalls the King once each time he or your Fortress drops to 30%. It cannot beat the recall lock.']
   };
   const GAME_TEXT = {
@@ -69,7 +108,7 @@ const RoyaleUI = (() => {
   const BOARD_THEMES = [['same', 'Same as chess'], ['classic', 'Classic', '#f0d9b5', '#b58863'], ['green', 'Green', '#eeeed2', '#769656'], ['blue', 'Blue', '#dee3e6', '#8ca2ad'], ['slate', 'Slate', '#c9c9c9', '#6f6f6f'], ['rose', 'Rose', '#f3dede', '#b86f7a']];
   let root = null, visible = false, low = false, canvas = null, ctx = null, wrapEl = null, panel = null, panelBody = null, timerEl = null, msgEl = null, infoEl = null, hand = [], nextEl = null, pauseBtn = null, quitBtn = null, optBtn = null;
   let selInfo = null, ordBtns = {}, promoRow = null, kingBtn = null, allBtn = null, matNum = null, matPips = [], matRateEl = null, towerRows = null, overlay = null, overlayBody = null, dragGhost = null, toastTimer = null;
-  let sim = null, bot = null, timer = null, raf = 0, sel = -1, kingMode = false, level = 'normal', paused = false, cell = 20, lastTime = 0, before = {}, fx = [], mode = 'menu', optPaused = false, overlayOn = false;
+  let sim = null, bot = null, timer = null, raf = 0, sel = -1, kingMode = false, arm = null, mvBtn = null, fcBtn = null, desBtn = null, depBtn = null, level = 'normal', paused = false, cell = 20, lastTime = 0, before = {}, fx = [], mode = 'menu', optPaused = false, overlayOn = false;
   let deck = null, picked = new Set(), groups = {}, hover = null, drag = null, cardDrag = null, suppressAt = -1e9, lastClick = null, settings = null, me = 'w', net = null, netRole = null, netInfo = '', rid = 0, stats = null, sideOf = {}, unitOf = {}, lowWarned = false, autoRecallAt = -99;
   let spec = false, specN = 0, names = { w: '', b: '' }, chat = [], lastRoom = null, matchTok = '', graceTimer = null, graceLeft = 0, reconTimer = null, reconTries = 0, reconnecting = false, byeSeen = false, roomShown = '', chatWrap = null, chatEl = null, chatIn = null, oppEl = null, lastChatAt = 0, hostChatAt = {}, guestHello = null;
   let infoBtn = null, infoShown = false, ending = false, endDelay = 2400, shakeUntil = 0, deckDrag = null, deckSuppress = -1e9, lastEmoteAt = 0, emoRow = null, emoBtn = null, prevKingLow = false, prevFortLow = false, rematchAsked = false, guestWantsRematch = false, deckSlots = [];
@@ -86,15 +125,15 @@ const RoyaleUI = (() => {
   const sfxSafe = n => { if (settings && settings.sound && typeof sfx === 'function') { try { sfx(n); } catch (e) { /* no sound */ } } };
   const nameOf = id => (id === 'k' ? 'King' : id === 'fortress' ? 'Fortress' : id === 'bastion' ? 'Bastion' : Royale.CARDS[id] ? Royale.CARDS[id].name : id);
   // The small message at the top of the board (errors and notices only). The element is msgEl so tests and old code can read its text.
-  function toast(text, sticky) {
+  function toast(text, sticky, ms) {
     if (!msgEl) return; msgEl.textContent = text || ''; msgEl.className = 'rmsg' + (text ? ' show' : '');
-    if (toastTimer) clearTimeout(toastTimer); toastTimer = null; if (text && !sticky) toastTimer = later(() => { if (msgEl) { msgEl.className = 'rmsg'; } }, 2600);
+    if (toastTimer) clearTimeout(toastTimer); toastTimer = null; if (text && !sticky) toastTimer = later(() => { if (msgEl) { msgEl.className = 'rmsg'; } }, ms || 2600);
   }
 
   // ---- settings (kept on this device). v2: the cooldown bars are off by default, so an older saved "on" is ignored once.
   function loadSettings() {
-    const s = Object.assign({}, DEFAULT_SETTINGS);
-    try { const raw = JSON.parse(localStorage.getItem('cwfRoyale') || '{}'); Object.keys(DEFAULT_SETTINGS).forEach(k => { if (typeof raw[k] === typeof DEFAULT_SETTINGS[k] && !(k === 'cd' && raw.v !== 2)) s[k] = raw[k]; }); if (!BOARD_THEMES.some(t => t[0] === s.boardTheme)) s.boardTheme = 'same'; } catch (e) { /* no storage or bad data: defaults */ }
+    const s = Object.assign({}, DEFAULT_SETTINGS); s.keys = {};
+    try { const raw = JSON.parse(localStorage.getItem('cwfRoyale') || '{}'); Object.keys(DEFAULT_SETTINGS).forEach(k => { if (typeof raw[k] === typeof DEFAULT_SETTINGS[k] && !(k === 'cd' && raw.v !== 2)) s[k] = raw[k]; }); if (raw.keys && typeof raw.keys === 'object') Object.keys(raw.keys).forEach(id => { if (KEY_ACTIONS.some(a => a[0] === id) && typeof raw.keys[id] === 'string' && raw.keys[id].length <= 30) s.keys[id] = raw.keys[id]; }); if (!BOARD_THEMES.some(t => t[0] === s.boardTheme)) s.boardTheme = 'same'; } catch (e) { /* no storage or bad data: defaults */ }
     return s;
   }
   const saveSettings = () => { try { localStorage.setItem('cwfRoyale', JSON.stringify(Object.assign({ v: 2 }, settings))); } catch (e) { /* private mode: not remembered */ } };
@@ -155,7 +194,7 @@ const RoyaleUI = (() => {
     const bar = el('div', 'rbar'); bar.appendChild(el('span', 'rgap')); bar.appendChild(el('span', 'rspacer')); oppEl = el('span', 'ropp', ''); timerEl = el('span', 'rtimer', '3:00');
     bar.appendChild(oppEl); bar.appendChild(timerEl);
     pauseBtn = el('button', 'rpause', 'Pause'); pauseBtn.addEventListener('click', togglePause); bar.appendChild(pauseBtn);
-    profChip = el('div', 'rprof'); profChip.av = el('span', 'rav'); profChip.nm = el('span', 'rprofname'); profChip.appendChild(profChip.av); profChip.appendChild(profChip.nm); profChip.title = 'Your name and picture come from your profile in classic chess'; bar.appendChild(profChip);
+    profChip = el('div', 'rprof'); profChip.av = el('span', 'rav'); profChip.nm = el('span', 'rprofname'); profChip.appendChild(profChip.av); profChip.appendChild(profChip.nm); profChip.title = 'Your profile (the same as in classic chess): click to edit'; profChip.addEventListener('click', openProfile); bar.appendChild(profChip);
     infoBtn = el('button', 'rinfobtn', '\u2630'); infoBtn.title = 'Players, orders, King and emotes'; infoBtn.addEventListener('click', () => { root.className = root.className.indexOf(' rshowinfo') >= 0 ? root.className.replace(' rshowinfo', '') : root.className + ' rshowinfo'; infoShown = root.className.indexOf(' rshowinfo') >= 0; }); bar.appendChild(infoBtn);
     guideBtn = el('button', 'rguide', '?'); guideBtn.title = 'Guide: how to play'; guideBtn.addEventListener('click', () => (drawerOn ? closeDrawer() : openGuide())); bar.appendChild(guideBtn);
     optBtn = el('button', 'ropt', '\u2699'); optBtn.title = 'Options'; optBtn.addEventListener('click', () => (overlayOn ? closeOverlay() : openOptions())); bar.appendChild(optBtn);
@@ -177,7 +216,7 @@ const RoyaleUI = (() => {
     left.appendChild(el('p', 'rhint', 'Click a card, or drag it onto the board. Keys: Q W E R.'));
     // CENTRE: the board
     wrapEl = el('div', 'rwrap'); canvas = el('canvas');
-    canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove); canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointerleave', () => { hover = null; });
+    canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove); canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointerleave', () => { hover = null; }); 
     wrapEl.appendChild(canvas); msgEl = el('div', 'rmsg'); wrapEl.appendChild(msgEl);
     panel = el('div', 'rpanel'); panelBody = el('div', 'rpanelbody'); panel.appendChild(panelBody); wrapEl.appendChild(panel);
     // RIGHT: towers, inspector, orders, King, chat
@@ -190,8 +229,13 @@ const RoyaleUI = (() => {
     right.appendChild(el('h4', 'rh', 'Inspector')); infoEl = el('div', 'rinspect', ''); right.appendChild(infoEl);
     right.appendChild(el('h4', 'rh', 'Orders')); selInfo = el('div', 'rinfo', 'Nothing selected'); right.appendChild(selInfo);
     const ords = el('div', 'rords'); allBtn = el('button', 'rbtn', 'Select all'); allBtn.title = 'Select every piece you have (A)'; allBtn.addEventListener('click', selectAll); ords.appendChild(allBtn);
-    const OT = { attack: 'Back to normal behaviour', hold: 'Stay in your half and guard', promote: 'Pawns: run for the enemy back rank' };
-    ['attack', 'hold', 'promote'].forEach(o => { const b = el('button', 'rbtn off', cap(o)); b.title = OT[o]; b.addEventListener('click', () => sendOrder(o)); ordBtns[o] = b; ords.appendChild(b); });
+    ['attack', 'hold'].forEach(o => { const b = el('button', 'rbtn off', ''); b.addEventListener('click', () => sendOrder(o)); ordBtns[o] = b; ords.appendChild(b); });
+    mvBtn = el('button', 'rbtn off', ''); mvBtn.addEventListener('click', () => armMode('move')); ords.appendChild(mvBtn);
+    fcBtn = el('button', 'rbtn off', ''); fcBtn.addEventListener('click', () => armMode('focus')); ords.appendChild(fcBtn);
+    { const b = el('button', 'rbtn off hidden', ''); b.addEventListener('click', () => sendOrder('promote')); ordBtns.promote = b; ords.appendChild(b); }
+    desBtn = el('button', 'rbtn', ''); desBtn.addEventListener('click', clearSel); ords.appendChild(desBtn);
+    depBtn = el('button', 'rbtn rdep', 'New pieces: Attack'); depBtn.addEventListener('click', () => setDeploy(sim && sim.st.deployStance && sim.st.deployStance[me] === 'hold' ? 'attack' : 'hold')); ords.appendChild(depBtn);
+    refreshKeyLabels();
     right.appendChild(ords);
     promoRow = el('div', 'rpromo hidden'); promoRow.appendChild(el('span', '', 'Promote to:'));
     [['auto', 'Auto'], ['n', 'n'], ['b', 'b'], ['r', 'r'], ['q', 'q']].forEach(p => { const b = el('button', 'rbtn'); if (p[0] === 'auto') b.textContent = 'Auto'; else { const g = el('span', 'g'); setIcon(g, p[1]); b.appendChild(g); b.title = Royale.DEFS[p[1]].name; } b.addEventListener('click', () => sendPromoteTo(p[0])); promoRow.appendChild(b); });
@@ -241,7 +285,7 @@ const RoyaleUI = (() => {
     } else {
       (P.mv || []).forEach(d => put(d[0], d[1], 'mv')); (P.at || []).forEach(d => put(d[0], d[1], 'at')); (P.dep || []).forEach(d => put(d[0], d[1], 'dep'));
       if (!P.dep) at(0, 0, code);
-      else if (code === 'ph') [-1, 0, 1].forEach(d => at(d, 0, 'p'));                      // the three pawns
+      else if (code === 'ph' || code === 'phb') [-1, 0, 1].forEach(d => at(d, 0, code === 'ph' ? 'p' : '\u03c1'));                      // the three pawns
       else if (code === 'barr') [-1, 0, 1].forEach(d => at(d, 0, 'barr'));                 // the three barricades
       else at(0, 0, code);                                                                  // a spell: its icon in the middle of the area
     }
@@ -257,12 +301,13 @@ const RoyaleUI = (() => {
     if (id === 'k') return { name: 'King', tag: 'Your King', rows: [['Health', K.KING_HP + ' (his own once he is out; at home he shares the Fortress\u2019s)'], ['Damage', Royale.KING.dmg], ['Acts every', secs(Royale.KING.cd)], ['Reach', 'The 8 squares next to him'], ['Steps', 'One square per action'], ['Goes out after', secs(K.KING_DELAY)], ['Recall', secs(K.KING_RECALL) + ', not in the first ' + secs(K.KING_OUT_LOCK) + ' (unless he is below 30%)'], ['Rests for', secs(K.KING_COOLDOWN) + ' after coming home'], ['Heals at home', '1 Health per second once the Fortress has been left alone for ' + secs(K.KING_REGEN_IDLE) + ' (a game option)']], prio: PRIORITY.k, text: 'Tough and hard-hitting, but he only covers the 3x3 around him. If your Fortress falls while he is out the match goes on until he is dead; he can no longer come home or heal. If he is killed you lose at once.', pat: 'k', legend: 'Green: where he can step and hit.' };
     rows.push(['Cost', C.cost + ' Material']);
     if (C.kind === 'piece') {
-      const D = Royale.DEFS[id], ord = Royale.ORDERS[id], reach = { p: 'One step forward, hits diagonally forward', n: 'Leaps (2,1) over anything', b: 'Diagonals, up to ' + K.SLIDE_REACH + ' squares', r: 'Files and ranks, up to ' + K.SLIDE_REACH + ' squares', q: 'Any direction, up to ' + K.SLIDE_REACH + ' squares', '\u03b3': 'Leaps (3,1) over anything' }[id];
+      const D = Royale.DEFS[id], ord = Royale.ORDERS[id], reach = { p: 'One step forward, hits diagonally forward', n: 'Leaps (2,1) over anything', b: 'Diagonals, up to ' + K.SLIDE_REACH + ' squares', r: 'Files and ranks, up to ' + K.SLIDE_REACH + ' squares', q: 'Any direction, up to ' + K.SLIDE_REACH + ' squares', '\u03b3': 'Leaps (3,1) over anything', '\u03c0': 'Any square within 4 (pieces only)', '\u03c5': 'Any square 2 to 6 away (towers first, then pieces)', '\u03c8': 'One step in a straight line', '\u03be': 'Leaps exactly (2,2) over anything (towers only)', '\u03bd': 'Knight jump repeated along a line, up to 2' }[id];
       rows.push(['Health', D.hp], ['Damage', D.dmg], ['Acts every', secs(D.cd)], ['Arrives after', secs(D.delay)], ['Reach', reach], ['Orders', ord ? ord.map(cap).join(', ') : 'None (it follows its own plan)']);
       if (['b', 'r', 'q'].indexOf(id) >= 0) rows.push(['When it hits', 'Slides next to the target first']);
+      if (D.fixed) rows.push(['Lasts', secs(D.life)], ['Moves', 'Never']);
     } else if (C.kind === 'phalanx') rows.push(['Makes', '3 Pawns side by side'], ['Arrives after', secs(C.delay)]);
-    else { rows.push(['Area', id === 'barr' ? '3 squares in a row' : (2 * C.r + 1) + 'x' + (2 * C.r + 1) + ' squares'], ['Lands after', secs(C.delay)]); if (C.freeze) rows.push(['Freezes for', secs(C.freeze)]); if (C.life) rows.push(['Lasts', secs(C.life)]); }
-    return { name: C.name, tag: KIND[C.kind] + ' \u00B7 ' + C.cost + ' Material', rows, prio: PRIORITY[id] || '', text: CARD_TEXT[id] || '', pat: id, legend: C.kind === 'piece' ? (id === 'p' ? 'Green: where it steps. Red: where it hits.' : 'Green: squares it can move to and attack.') : 'Gold: the squares it covers.' };
+    else { rows.push(['Area', id === 'skewer' ? '1 x ' + C.len + ' squares, forward along a file' : id === 'barr' ? '3 squares in a row' : (2 * C.r + 1) + 'x' + (2 * C.r + 1) + ' squares'], ['Lands after', secs(C.delay)]); if (C.freeze) rows.push(['Freezes for', secs(C.freeze)]); if (C.dmg) rows.push(['Damage', C.dmg + ' to each enemy piece, once'], ['Stays live', secs(C.linger)]); if (C.heal) rows.push(['Heals', C.heal + ' Health each']); if (C.life) rows.push(['Lasts', secs(C.life)]); }
+    return { name: C.name, tag: (C.fixed ? 'Building' : KIND[C.kind]) + ' \u00B7 ' + C.cost + ' Material', rows, prio: PRIORITY[id] || '', text: CARD_TEXT[id] || '', pat: id, legend: C.fixed ? 'It never moves. The dots are only a sketch: it shoots anything within its range, over everything.' : C.kind === 'piece' ? (id === 'p' || id === '\u03c1' ? 'Green: where it steps. Red: where it hits.' : 'Green: squares it can move to and attack.') : 'Gold: the squares it covers.' };
   }
   // ---- the main menu: a few clear choices, nothing else
   function menu() {
@@ -278,8 +323,16 @@ const RoyaleUI = (() => {
   }
   function optionsBox(kind) {                                            // the list of option rows: kind 'user' (how it looks on this device) or 'game' (rules of the matches you start)
     const isGame = kind === 'game', store = isGame ? game : settings, TEXT = isGame ? GAME_TEXT : SETTING_TEXT, save = isGame ? saveGame : saveSettings, DEF = isGame ? DEFAULT_GAME : DEFAULT_SETTINGS, wrap = el('div', 'roptwrap'), box = el('div', 'rsettings');
+    let ctl = false;
+    const drawControls = () => {
+      box.innerHTML = ''; const head = el('div', 'rsetrow'), back = el('button', 'rsmall', '\u2039 Back to options'); back.addEventListener('click', () => { rebinding = null; ctl = false; draw(); }); head.appendChild(back); box.appendChild(head);
+      box.appendChild(el('p', 'rdecknote', 'Click a key, then press the new one (Backspace unbinds it, Esc cancels). Esc always cancels an armed order or clears the selection and cannot be changed.'));
+      KEY_ACTIONS.forEach(a => { const row = el('div', 'rsetrow'), tx = el('span', 'rsettext'), seg = el('div', 'rseg2'); tx.appendChild(el('b', '', a[1])); row.appendChild(tx);
+        const b = el('button', rebinding === a[0] ? 'on' : '', rebinding === a[0] ? 'Press a key\u2026' : keyLabel(bindingOf(a[0]))); b.addEventListener('click', () => { rebinding = rebinding === a[0] ? null : a[0]; drawControls(); }); seg.appendChild(b); row.appendChild(seg); box.appendChild(row); });
+    };
     const draw = () => {
-      box.innerHTML = '';
+      box.innerHTML = ''; rebindRedraw = () => { if (ctl) drawControls(); };
+      if (ctl) { drawControls(); return; }
       Object.keys(TEXT).forEach(k => {
         const row = el('div', 'rsetrow'), tx = el('span', 'rsettext'), seg = el('div', 'rseg2'); tx.appendChild(el('b', '', TEXT[k][0])); tx.appendChild(el('small', '', TEXT[k][1])); row.appendChild(tx);
         const ch = k === 'orderCd' ? [[2, '2 s'], [0, 'None']] : k === 'kingHeal' ? [['off', 'Off'], ['normal', 'Normal'], ['fast', 'Fast']] : [[true, 'On'], [false, 'Off']];
@@ -288,6 +341,7 @@ const RoyaleUI = (() => {
       if (!isGame) {                                                      // board colours, like the themes in classic chess
         const row = el('div', 'rsetrow'), tx = el('span', 'rsettext'), sw = el('div', 'rswatches'); tx.appendChild(el('b', '', 'Board colours')); tx.appendChild(el('small', '', '\u201CSame as chess\u201D follows the board colours chosen in classic chess.')); row.appendChild(tx);
         BOARD_THEMES.forEach(t => { const b = el('button', 'rswatch' + (settings.boardTheme === t[0] ? ' on' : '')); b.title = t[1]; if (t[2]) { const l = el('i'), d = el('i'); l.style.background = t[2]; d.style.background = t[3]; b.appendChild(l); b.appendChild(d); } else b.textContent = 'Auto'; b.addEventListener('click', () => { settings.boardTheme = t[0]; saveSettings(); palette = null; boardColors(); draw(); }); sw.appendChild(b); }); row.appendChild(sw); box.appendChild(row);
+        { const row2 = el('div', 'rsetrow'), tx2 = el('span', 'rsettext'), seg2 = el('div', 'rseg2'); tx2.appendChild(el('b', '', 'Controls')); tx2.appendChild(el('small', '', 'Change the keys for cards, orders, selection and (later) royal abilities.')); row2.appendChild(tx2); const cb = el('button', '', 'Change keys\u2026'); cb.addEventListener('click', () => { ctl = true; draw(); }); seg2.appendChild(cb); row2.appendChild(seg2); box.appendChild(row2); }
       }
     };
     draw(); wrap.appendChild(box); const reset = el('button', 'rsmall', 'Reset to default'); reset.title = 'Put every option back to how it started'; reset.addEventListener('click', () => { Object.keys(DEF).forEach(k => { store[k] = DEF[k]; }); save(); palette = null; boardColors(); draw(); }); wrap.appendChild(reset); return wrap;
@@ -297,7 +351,7 @@ const RoyaleUI = (() => {
     mode = 'menu'; const cols = el('div', 'rplaycols'), left = el('div', 'rplayleft'), right = el('div', 'rplayright');
     const dk = el('p', 'rdecknote'); dk.appendChild(el('span', '', 'Deck: ' + activeEntry().name + ' (' + deck.length + '/8) ')); const ch = el('button', 'rsmall', 'Change'); ch.addEventListener('click', () => deckPanel()); dk.appendChild(ch);
     const botBox = el('div', 'rcardbox'); botBox.appendChild(el('h3', 'rsec', 'Play vs Bot')); const seg = el('div', 'rseg2'), segB = {};
-    ['easy', 'normal'].forEach(l => { const b = el('button', level === l ? 'on' : '', cap(l)); b.title = 'Bot difficulty'; b.addEventListener('click', () => { level = l; Object.keys(segB).forEach(k => { segB[k].className = k === level ? 'on' : ''; }); }); segB[l] = b; seg.appendChild(b); });
+    ['easy', 'normal', 'hard'].forEach(l => { const b = el('button', level === l ? 'on' : '', cap(l)); b.title = 'Bot difficulty'; b.addEventListener('click', () => { level = l; Object.keys(segB).forEach(k => { segB[k].className = k === level ? 'on' : ''; }); }); segB[l] = b; seg.appendChild(b); });
     const brow = el('div', 'rrow rline'); brow.appendChild(el('span', 'rlabel', 'Difficulty')); brow.appendChild(seg); botBox.appendChild(brow);
     const startB = el('button', 'primary', 'Start match'); startB.addEventListener('click', () => { if (deck.length === 8) startBot(); else toast('Pick exactly 8 cards in your deck first'); }); if (deck.length !== 8) startB.className += ' off'; botBox.appendChild(startB);
     const fixedIn = el('input', 'rcode'); fixedIn.placeholder = 'Optional'; fixedIn.maxLength = 20; fixedIn.value = hostDraft || savedCode(); fixedIn.addEventListener('input', () => { hostDraft = fixedIn.value; });
@@ -315,6 +369,8 @@ const RoyaleUI = (() => {
     cols.appendChild(left); cols.appendChild(right);
     showPanel('Play', '', [cols, el('p', 'rnetmsg', netInfo)], [], { back: { label: 'Back', go: menu } });
   }
+  let deckReturn = null, deckMode = null;
+  function editDeck(back) { deckReturn = back; deckMode = mode; deckPanel(); }              // open the Deck screen from the lobby or the result panel; Done returns there
   function deckPanel(msg) {
     mode = 'menu'; boardColors(); const E = activeEntry(), wrap = el('div', 'rdeckscreen');
     const lib = el('div', 'rdecklib');                                     // your saved decks
@@ -342,7 +398,7 @@ const RoyaleUI = (() => {
     const pg = el('div', 'rpatwrap'); pg.appendChild(pattern(f.pat)); pg.appendChild(el('small', '', f.legend)); det.appendChild(pg); det.appendChild(el('p', 'rdettext', f.text));
     body.appendChild(left); body.appendChild(det); wrap.appendChild(body);
     if (msg) wrap.appendChild(el('p', 'rnetmsg', msg));
-    showPanel('Deck', '', [wrap], [], { back: { label: 'Done', go: menu } });
+    showPanel('Deck', '', [wrap], [], { back: { label: 'Done', go: () => { if (deckReturn) { const r = deckReturn; deckReturn = null; mode = deckMode || mode; if (netRole === 'guest' && net && deck.length === 8) net.send({ type: 'ry_deck', deck: deck.slice() }); r(); } else menu(); } } });
   }
   // drag cards: rearrange inside the deck, drag one in from the list, or drag one out (drop it anywhere that is not a slot)
   const slotAt = e => { for (let i = 0; i < deckSlots.length; i++) { const r = deckSlots[i].getBoundingClientRect(); if (e.clientX >= r.left - 3 && e.clientX <= r.right + 3 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6) return i; } return -1; };
@@ -378,7 +434,8 @@ const RoyaleUI = (() => {
       P('Playing a card', 'Press Q, W, E or R, or click a card, then click a lit square on your half. Or drag the card onto the board. A ghost shows where it will land. If the square is taken the placement waits (orange, up to 3 s) and nothing is spent until it is placed. Spells can go anywhere on your side; a Barricade can also go on a bridge.'),
       P('How pieces attack', 'Pawns, knights and the Camel hit from where they stand. Bishops, rooks and queens slide next to their target and then hit it. Each piece has a Priority (see it in the Deck screen). Towers shoot the most valuable piece in range. A slash or shot line shows who is hitting whom (gold = yours, red = theirs).'),
       P('Selecting pieces', 'Click, shift-click to add, drag a box over empty squares, double-click a piece to select every piece of that type, A for all. Ctrl+1 to 5 saves a group, 1 to 5 brings it back, Escape clears.'),
-      P('Orders', 'Attack, Hold (guard your half) and Promote (pawns run for the back rank). Knights, rooks and the Camel follow their own plan and take no orders.'),
+      P('Orders', 'Two kinds. STANCES: Attack (roam and fight as normal) and Hold (guard the square you stand on: hit what is in reach, then walk back to it). Pawns, Bishops, Queens and Rooks can Hold; Knights and the Camel follow their own plan and take no orders. DIRECTIVES sit on top of the stance: Move (go to a square; only the King and Rooks take it) and Focus (prefer these enemies; Pawns, Bishops and Queens); a pawn also has Promote (run for the back rank, ignoring fights except a capture that moves it forward). Pieces never turn down their own priorities: Focus only chooses among the targets a piece already allows, and a pawn drops a target that is behind it.'),
+      P('Hotkeys', 'Keys can be changed in Options > Controls. Cards ' + lab('card1') + ' ' + lab('card2') + ' ' + lab('card3') + ' ' + lab('card4') + ' \u00B7 ' + lab('selectAll') + ' select all \u00B7 ' + lab('deselect') + ' deselect (also Esc, or click empty ground) \u00B7 ' + lab('guide') + ' this guide \u00B7 ' + lab('attack') + ' Attack \u00B7 ' + lab('hold') + ' Hold \u00B7 ' + lab('move') + ' Move (then click a square) \u00B7 ' + lab('focus') + ' Focus (hover an enemy and press it, or press it and click or drag a box over enemies) \u00B7 ' + lab('promote') + ' Promote (pawns) \u00B7 ' + lab('deployAttack') + ' / ' + lab('deployHold') + ': the stance new pieces start in \u00B7 ' + lab('save1') + ' saves the selection as group 1 (2 to 5 the same), ' + lab('recall1') + ' recalls it. Clicking your piece selects it; Shift+click adds or removes a piece; dragging a box selects the pieces in it (Shift+drag adds them); double-click a piece to select all of its kind; clicking empty ground deselects. While Move or Focus is armed, Shift+click keeps it armed for another order. Royal ability keys (' + lab('ability1') + ' ' + lab('ability2') + ' ' + lab('ability3') + ' ' + lab('ultimate') + ') are reserved. By default your selection clears after an order (an option).'),
       P('The King', 'Send King, then click a square. He has his own Health once he is out (at home he shares the Fortress\u2019s), hits the 8 squares around him, and heals at home. After going out he cannot be recalled for ' + secs(K.KING_OUT_LOCK) + ' (unless he is below 30%). While he is out your Fortress stops shooting. If your Fortress falls while he is out, the match goes on until he is defeated. If he is killed you lose at once.'),
       P('Friends', 'Host a match, send the link, and press Start when they have joined. If someone drops, the match waits up to a minute. Spectators can use the Watch link. Chat appears on the right in friend matches. Use the Games button (top left) to go back to classic chess.')];
   }
@@ -392,10 +449,34 @@ const RoyaleUI = (() => {
   }
   function closeDrawer(quiet) { if (drawer) drawer.className = 'rdrawer hidden'; drawerOn = false; releaseHold(quiet); }
   function holdForOverlay() { if (mode === 'play' && bot && !net && !paused) { paused = true; optPaused = true; pauseBtn.textContent = 'Resume'; } }
+  // ---- your profile: the same name and picture as classic chess (a trimmed copy of its editor: no chat, sound or skin settings here)
+  let localProfile = { name: '', pfp: '' };
+  const prof = () => (typeof profile !== 'undefined' && profile ? profile : localProfile);
+  function afterProfile() {
+    updateProfile(); try { if (typeof saveProfile === 'function') saveProfile(); } catch (e) { /* not saved */ } try { if (typeof announceProfile === 'function') announceProfile(); } catch (e) { /* classic link is not open */ }
+    if (net) { const m = { type: 'ry_profile', name: myNameSafe(), pfp: myPfp() }; if (netRole === 'host') { names.w = m.name; pfps.w = m.pfp; net.sendAll(Object.assign({ side: 'w' }, m)); } else if (netRole === 'guest') net.send(m); }
+  }
+  function openProfile() {
+    holdForOverlay(); const P = prof(), box = el('div', 'rprofedit'), av = el('span', 'rav big'), col = el('div', 'rprofcol'), nm = el('input', 'rname'), file = document.createElement('input'), btns = el('div', 'rrow');
+    const paint = () => fillAv(av, myNameSafe(), myPfp(), '#6b7f4e'); av._k = ''; paint();
+    nm.maxLength = 24; nm.placeholder = 'Your name'; nm.value = P.name || ''; nm.addEventListener('input', () => { P.name = typeof cleanName === 'function' ? cleanName(nm.value) : cleanTxt(nm.value, 24); afterProfile(); av._k = ''; paint(); }); nm.addEventListener('keydown', e => e.stopPropagation());
+    file.type = 'file'; file.accept = 'image/*'; file.style.display = 'none';
+    file.addEventListener('change', e => {
+      const f = e.target && e.target.files && e.target.files[0]; if (e.target) e.target.value = ''; if (!f || typeof Image === 'undefined' || typeof URL === 'undefined') return;
+      const img = new Image(), url = URL.createObjectURL(f);
+      img.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'), m = Math.min(img.width, img.height); x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 128, 128); URL.revokeObjectURL(url); P.pfp = cv.toDataURL('image/jpeg', 0.85); afterProfile(); av._k = ''; paint(); };
+      img.onerror = () => URL.revokeObjectURL(url); img.src = url;
+    });
+    const pick = el('button', '', 'Choose picture'); pick.addEventListener('click', () => file.click()); const clear = el('button', '', 'Remove picture'); clear.addEventListener('click', () => { P.pfp = ''; afterProfile(); av._k = ''; paint(); });
+    btns.appendChild(pick); btns.appendChild(clear); col.appendChild(nm); col.appendChild(btns); box.appendChild(av); box.appendChild(col);
+    const done = el('button', 'primary', 'Done'); done.addEventListener('click', () => closeOverlay()); const r = el('div', 'rrow'); r.appendChild(done);
+    openOverlay([el('h2', '', 'Your profile'), box, el('p', 'rsmallp', 'Other players see this. It is saved only in this browser and is the same profile as in classic chess.'), file, r]);
+  }
   function openOptions() {                                               // YOUR options (looks and sounds on this device). The rules of a match are game options on the Play screen.
     holdForOverlay(); const done = el('button', 'primary', mode === 'play' && bot && !net ? 'Resume' : 'Done'); done.addEventListener('click', () => closeOverlay());
     const r = el('div', 'rrow'); r.appendChild(done); if (mode === 'play') { const q = el('button', 'danger', 'Quit match'); q.addEventListener('click', quit); r.appendChild(q); }
-    openOverlay([el('h2', '', 'Options'), el('p', 'rsmallp', (mode === 'play' && bot && !net ? 'The match is paused while this is open. ' : '') + 'Saved on this device. Rules for a match are on the Play screen.'), optionsBox('user'), r]);
+    const pr = el('div', 'rprofrow'), pav = el('span', 'rav'), pn = el('b', '', myNameSafe()), pe = el('button', 'rsmall', 'Edit profile'); fillAv(pav, myNameSafe(), myPfp(), '#6b7f4e'); pe.addEventListener('click', openProfile); pr.appendChild(pav); pr.appendChild(pn); pr.appendChild(pe);
+    openOverlay([el('h2', '', 'Options'), el('p', 'rsmallp', (mode === 'play' && bot && !net ? 'The match is paused while this is open. ' : '') + 'Saved on this device. Rules for a match are on the Play screen.'), pr, optionsBox('user'), r]);
   }
   function quit() {                                                     // ends the MATCH only: you land on the Chess Royale menu, never in classic chess
     if (mode === 'play') {
@@ -410,7 +491,7 @@ const RoyaleUI = (() => {
   const savedCode = () => { try { return localStorage.getItem('cwfRoyaleCode') || ''; } catch (e) { return ''; } };
   const saveCode = c => { try { localStorage.setItem('cwfRoyaleCode', c); } catch (e) { /* not remembered */ } };
   const myTok = () => { try { let k = localStorage.getItem('cwfRoyaleTok'); if (!k) { k = Math.random().toString(36).slice(2, 12); localStorage.setItem('cwfRoyaleTok', k); } return k; } catch (e) { return 'tok' + Math.floor(Math.random() * 1e9); } };
-  const myNameSafe = () => { try { return cleanTxt(typeof myName === 'function' ? myName() : 'Guest', 24) || 'Guest'; } catch (e) { return 'Guest'; } };
+  const myNameSafe = () => { try { return cleanTxt(typeof myName === 'function' ? myName() : (prof().name || 'Guest'), 24) || 'Guest'; } catch (e) { return 'Guest'; } };
   const cleanTxt = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
   const validDeck = d => Array.isArray(d) && d.length === 8 && d.every(c => typeof c === 'string' && Royale.CARDS[c]);
   const clearGrace = () => { if (graceTimer) clearInterval(graceTimer); graceTimer = null; };
@@ -418,7 +499,7 @@ const RoyaleUI = (() => {
   const leaveNet = () => { clearGrace(); clearRecon(); if (net) { try { net.close(); } catch (e) { /* closed */ } } net = null; netRole = null; spec = false; specN = 0; matchTok = ''; byeSeen = false; };
   function updateOpp() {
     if (!oppEl) return; const w = specN ? ' \u00B7 ' + specN + ' watching' : '';
-    oppEl.textContent = netRole === 'spec' ? (names.w || 'White') + ' vs ' + (names.b || 'Black') : net ? 'vs ' + (names[other(me)] || 'friend') + w : bot ? 'vs ' + (level === 'easy' ? 'Easy bot' : 'Normal bot') : '';
+    oppEl.textContent = netRole === 'spec' ? (names.w || 'White') + ' vs ' + (names.b || 'Black') : net ? 'vs ' + (names[other(me)] || 'friend') + w : bot ? 'vs ' + cap(level) + ' bot' : '';
   }
   function fillAv(e, name, pfp, color) {                                 // a round picture or initial, the same helper classic chess uses when it exists
     const k = name + '|' + (pfp ? pfp.length : 0) + '|' + color; if (e._k === k) return; e._k = k;
@@ -450,7 +531,7 @@ const RoyaleUI = (() => {
 
   // ---- starting games
   function resetUi() {
-    sel = -1; kingMode = false; picked = new Set(); groups = {}; hover = null; drag = null; cardDrag = null; lastClick = null; fx = []; before = {}; paused = false; optPaused = false; pauseBtn.textContent = 'Pause'; toast(''); infoEl.textContent = '';
+    sel = -1; kingMode = false; arm = null; picked = new Set(); groups = {}; hover = null; drag = null; cardDrag = null; lastClick = null; fx = []; before = {}; paused = false; optPaused = false; pauseBtn.textContent = 'Pause'; toast(''); infoEl.textContent = '';
     [hitAt, towerHitAt, shakeAt, deployAt].forEach(m => Object.keys(m).forEach(k => { delete m[k]; })); closeOverlay(true); dragGhost.className = 'rdragghost hidden';
     stats = newStats(); sideOf = {}; unitOf = {}; low = false; lowWarned = false; autoRecallAt = -99; prevKingLow = false; prevFortLow = false; ending = false; shakeUntil = 0; rematchAsked = false; guestWantsRematch = false; if (canvas) canvas.style.transform = ''; mode = 'play'; lastTime = now(); hidePanel(); chatWrap.style.display = net ? '' : 'none'; resize();
   }
@@ -458,7 +539,7 @@ const RoyaleUI = (() => {
   const matchCfg = oppFb => Object.assign({ PROMO_FALLBACK: { w: settings.fb, b: oppFb }, ORDER_COOLDOWN: game.orderCd * 4 }, kingCfg());
   function newSeed() { return (Math.floor(now() * 1000) % 65535) + 1; }
   function startBot() {
-    leaveNet(); const seed = newSeed(); me = 'w'; names = { w: '', b: '' }; pfps = { w: '', b: '' }; sim = Royale.create({ seed, decks: { w: deck.slice(), b: Royale.DEFAULT_DECK.slice() }, cfg: matchCfg(true) }); bot = Royale.bot(level, seed + 1);
+    leaveNet(); const seed = newSeed(); me = 'w'; names = { w: '', b: '' }; pfps = { w: '', b: '' }; sim = Royale.create({ seed, decks: { w: deck.slice(), b: Royale.botDeck(level, seed + 2) }, cfg: matchCfg(true) }); bot = Royale.bot(level, seed + 1);
     pauseBtn.style.display = ''; resetUi(); updateOpp(); hud(); startLoop(true);
   }
   // The viewers (guest and spectators) get no decks and no seed: with those they could work out the host's hand order. They get the settings and the names only.
@@ -482,7 +563,7 @@ const RoyaleUI = (() => {
   }
   function lobbyPanel() {
     showPanel((names.b || 'A friend') + ' joined', 'Press Start when you are ready.', [el('p', 'rnetmsg', specN ? specN + ' watching' : '')],
-      [{ label: 'Start match', on: true, go: startHosted }, { label: 'Send away', go: () => { if (net) net.kick(); guestHello = null; names.b = ''; showRoom(roomShown); } }, { label: 'Close room', go: menu }]);
+      [{ label: 'Start match', on: true, go: startHosted }, { label: 'Change deck', go: () => editDeck(lobbyPanel) }, { label: 'Send away', go: () => { if (net) net.kick(); guestHello = null; names.b = ''; showRoom(roomShown); } }, { label: 'Close room', go: menu }]);
   }
   function hostMatch(raw) {
     leaveNet(); netInfo = ''; guestHello = null; names = { w: myNameSafe(), b: '' }; pfps = { w: myPfp(), b: '' }; chat = []; hostChatAt = {};
@@ -506,6 +587,8 @@ const RoyaleUI = (() => {
       onCmd: m => { if (!sim || mode !== 'play' || graceTimer || !m.cmd || typeof m.cmd !== 'object') return; const res = sim.command('b', cleanCmd(m.cmd)); if (net) net.send({ type: 'ry_res', rid: m.rid, ok: res.ok, reason: res.reason || '' }); },
       onReact: m => { const t = now(); if (typeof m.e !== 'string' || emotes().indexOf(m.e) < 0 || t - (hostChatAt.react || 0) < 600) return; hostChatAt.react = t; showEmote('b', m.e); net.sendAll({ type: 'ry_react', e: m.e, from: 'b' }); },
       onRematch: () => rematchWanted(),
+      onDeck: m => { if (mode === 'play' || !guestHello || !validDeck(m.deck)) return; guestHello.deck = m.deck.slice(); },   // a guest may swap decks between matches; the host takes it at the next Start / Rematch
+      onProfile: m => { const t = now(); if (t - (hostChatAt.prof || 0) < 800) return; hostChatAt.prof = t; names.b = cleanTxt(m.name, 24) || names.b; pfps.b = cleanPfp(m.pfp); net.sendAll({ type: 'ry_profile', side: 'b', name: names.b, pfp: pfps.b }); },
       onChat: (m, who) => { const t = now(), txt = cleanTxt(m.text, 200); if (!txt || (hostChatAt[who] && t - hostChatAt[who] < 600)) return; hostChatAt[who] = t; broadcastChat(who === 'guest' ? 'b' : 's', who === 'guest' ? (names.b || 'Guest') : 'Spectator', txt); },
       onClose: () => guestDropped(), onError: e => { netInfo = e; menu(); } }, { code: typed });
     if (!net) { netInfo = netInfo || 'Could not open a room.'; menu(); }
@@ -521,7 +604,8 @@ const RoyaleUI = (() => {
   function endGrace(text) { clearGrace(); mode = 'over'; guestHello = null; if (net) net.kick(); showPanel('Match ended', text, [], [{ label: 'Menu', on: true, go: menu }]); }
   function cleanCmd(c) {                                                // never trust a command from the network: whitelist the fields
     const o = { type: String(c.type) }; ['slot', 'x', 'y'].forEach(k => { if (typeof c[k] === 'number' && isFinite(c[k])) o[k] = c[k]; });
-    if (typeof c.order === 'string') o.order = c.order.slice(0, 12); if (typeof c.piece === 'string') o.piece = c.piece.slice(0, 8); if (Array.isArray(c.ids)) o.ids = c.ids.filter(n => typeof n === 'number').slice(0, 200); return o;
+    if (typeof c.order === 'string') o.order = c.order.slice(0, 12); if (typeof c.piece === 'string') o.piece = c.piece.slice(0, 8); if (Array.isArray(c.ids)) o.ids = c.ids.filter(n => typeof n === 'number').slice(0, 200);
+    if (typeof c.stance === 'string') o.stance = c.stance.slice(0, 8); if (Array.isArray(c.targets)) o.targets = c.targets.filter(n => typeof n === 'number' || (typeof n === 'string' && n.length <= 8)).slice(0, 60); return o;
   }
   // ---- guest and spectator side
   function joinRoom(rawCode, asSpec) {
@@ -545,7 +629,7 @@ const RoyaleUI = (() => {
   function scheduleRecon(e) { if (reconTries >= 20) { leaveNet(); netInfo = 'Could not reconnect (' + e + ').'; me = 'w'; menu(); return; } reconTimer = setTimeout(attemptRecon, 3000); }
   function onNetMsg(m) {
     if (netRole !== 'guest' && netRole !== 'spec') return;
-    if (m.type === 'ry_wait') { reconnecting = false; names.w = cleanTxt(m.name, 24); pfps.w = cleanPfp(m.pfp); mode = 'wait'; showPanel(netRole === 'spec' ? 'Watching' : 'Connected', (names.w || 'The host') + ' has not started the match yet. It begins as soon as they press Start.', [], [{ label: 'Leave', go: menu }]); }
+    if (m.type === 'ry_wait') { reconnecting = false; names.w = cleanTxt(m.name, 24); pfps.w = cleanPfp(m.pfp); mode = 'wait'; const waitPanel = () => { mode = 'wait'; showPanel(netRole === 'spec' ? 'Watching' : 'Connected', (names.w || 'The host') + ' has not started the match yet. It begins as soon as they press Start.', [], (netRole === 'spec' ? [] : [{ label: 'Change deck', go: () => editDeck(waitPanel) }]).concat([{ label: 'Leave', go: menu }])); }; waitPanel(); }
     else if (m.type === 'ry_start') {
       reconnecting = false; names = { w: cleanTxt(m.names && m.names.w, 24), b: cleanTxt(m.names && m.names.b, 24) }; pfps = { w: cleanPfp(m.pfps && m.pfps.w), b: cleanPfp(m.pfps && m.pfps.b) };
       if (m.resume && sim && mode === 'play') { hidePanel(); updateOpp(); toast('Reconnected.'); return; }
@@ -557,6 +641,7 @@ const RoyaleUI = (() => {
       noteSides(); sim.loadState(m.st); lastTime = now(); handleEvents(Array.isArray(m.ev) ? m.ev : [], pos); afterStep();
     } else if (m.type === 'ry_res' && m.ok === false) toast(cap(String(m.reason || 'That did not work')));
     else if (m.type === 'ry_react' && typeof m.e === 'string' && emotes().indexOf(m.e) >= 0) showEmote(m.from === 'b' ? 'b' : 'w', m.e);
+    else if (m.type === 'ry_profile' && (m.side === 'w' || m.side === 'b')) { names[m.side] = cleanTxt(m.name, 24) || names[m.side]; pfps[m.side] = cleanPfp(m.pfp); updateOpp(); }
     else if (m.type === 'ry_chat' && typeof m.text === 'string') addChat(['w', 'b', 's'].indexOf(m.who) >= 0 ? m.who : 's', cleanTxt(m.name, 24), cleanTxt(m.text, 200));
     else if (m.type === 'ry_bye') byeSeen = true;
   }
@@ -609,12 +694,13 @@ const RoyaleUI = (() => {
         if (fl && T) {
           const mine = attSide === me, col = mine ? '255,210,74' : '255,77,77';
           if (e.e === 'towerFire') { if (A) push({ k: 'shot', from: A, to: T, col }); if (A) push({ k: 'ring', x: A[0], y: A[1], col, small: true }); }
-          else if (A) { push({ k: 'slash', from: A, to: T, col }); if (e.id != null) { const d = [T[0] - A[0], T[1] - A[1]], n = Math.hypot(d[0], d[1]) || 1; shakeAt[e.id] = { t0, dx: d[0] / n, dy: d[1] / n }; } }
+          else if (A) { push({ k: e.ranged ? 'shot' : 'slash', from: A, to: T, col }); if (e.id != null) { const d = [T[0] - A[0], T[1] - A[1]], n = Math.hypot(d[0], d[1]) || 1; shakeAt[e.id] = { t0, dx: d[0] / n, dy: d[1] / n }; } }
           if (e.e === 'towerHit' && e.tower != null) towerHitAt[e.tower] = t0; else if (e.target != null) hitAt[e.target] = t0;
           if (e.e === 'kill') push({ k: 'ring', x: T[0], y: T[1], kill: true, col: '255,60,60' }); else push({ k: 'ring', x: T[0], y: T[1], col });
         }
         if (settings.nums && T && dmg) push({ k: 'num', x: T[0], y: T[1], text: '-' + dmg, mine: tgtSide === me });
       }
+      if (e.e === 'heal' && fl) { const T = at(e.id); if (T) { push({ k: 'ring', x: T[0], y: T[1], col: '120,255,140' }); if (settings.nums) push({ k: 'num', x: T[0], y: T[1], text: '+' + e.amount, mine: true }); } }
       if (e.e === 'spell' && fl) { push({ k: 'spell', x: e.x, y: e.y, spell: e.card }); if (e.card === 'zug') push({ k: 'freeze', x: e.x, y: e.y }); }
     });
   }
@@ -647,11 +733,12 @@ const RoyaleUI = (() => {
     if (settings.flash && F) { const cx = F.x0 + (F.w - 1) / 2, cy = F.y0 + (F.h - 1) / 2; for (let i = 0; i < 7; i++) fx.push({ k: 'boom', x: cx + (Math.random() - 0.5) * 2.4, y: cy + (Math.random() - 0.5) * 2, t0: t0 + i * 230 }); fx.push({ k: 'flashscreen', x: 0, y: 0, t0 }); shakeUntil = t0 + 1500; }
     if (endDelay <= 0 || typeof setTimeout !== 'function') over(); else later(() => { if (mode === 'play' && ending) over(); }, endDelay);
   }
+  let reshow = false; const finishPanelAgain = () => { reshow = true; mode = 'over'; try { over(); } finally { reshow = false; } };   // the result panel again (after the Deck screen)
   function over() {
     ending = false; if (canvas) canvas.style.transform = '';
     mode = 'over'; stopTicking(); closeOverlay(true); syncRoot(); const w = sim.st.winner, r = sim.st.reason, viewer = netRole === 'spec', A = viewer ? 'w' : me, B = other(A), s = sim.snapshot(), sa = stats[A], sb = stats[B];
     const dur = Math.round(sim.st.tick * TICK() / 1000), mm = Math.floor(dur / 60) + ':' + String(dur % 60).padStart(2, '0'), who = viewer ? { A: 'White', B: 'Black' } : { A: 'You', B: 'Opponent' };
-    sfxSafe(w === me ? 'ping' : 'check');
+    if (!reshow) sfxSafe(w === me ? 'ping' : 'check');
     const title = viewer ? (w === 'w' ? 'White wins' : w === 'b' ? 'Black wins' : 'Draw') : (w === me ? 'You win!' : w == null ? 'Draw' : 'You lose');
     const rep = el('div', 'rreport ' + (viewer ? '' : w === me ? 'won' : w == null ? '' : 'lost'));
     rep.appendChild(el('p', 'rrsub', cap(r) + ' \u00B7 ' + mm));
@@ -673,9 +760,9 @@ const RoyaleUI = (() => {
     if (hl.children.length) rep.appendChild(hl);
     let btns, note = '';
     if (netRole === 'spec') btns = [{ label: 'Menu', on: true, go: menu }];
-    else if (netRole === 'guest') { btns = [{ label: 'Ask for a rematch', on: true, go: askRematch }, { label: 'Menu', go: menu }]; note = 'The host starts the rematch.'; }
-    else if (netRole === 'host') btns = [{ label: 'Rematch', on: true, go: startHosted }, { label: 'Menu', go: menu }];
-    else btns = [{ label: 'Rematch: Easy', on: level === 'easy', go: () => { level = 'easy'; startBot(); } }, { label: 'Rematch: Normal', on: level === 'normal', go: () => { level = 'normal'; startBot(); } }, { label: 'Menu', go: menu }];
+    else if (netRole === 'guest') { btns = [{ label: 'Ask for a rematch', on: true, go: askRematch }, { label: 'Change deck', go: () => editDeck(() => finishPanelAgain()) }, { label: 'Menu', go: menu }]; note = 'The host starts the rematch.'; }
+    else if (netRole === 'host') btns = [{ label: 'Rematch', on: true, go: startHosted }, { label: 'Change deck', go: () => editDeck(() => finishPanelAgain()) }, { label: 'Menu', go: menu }];
+    else btns = [{ label: 'Change deck', go: () => editDeck(() => finishPanelAgain()) }, { label: 'Rematch: Easy', on: level === 'easy', go: () => { level = 'easy'; startBot(); } }, { label: 'Rematch: Normal', on: level === 'normal', go: () => { level = 'normal'; startBot(); } }, { label: 'Rematch: Hard', on: level === 'hard', go: () => { level = 'hard'; startBot(); } }, { label: 'Menu', go: menu }];
     showPanel(title, note, [rep], btns);
   }
   const stopTicking = () => { if (timer) clearInterval(timer); timer = null; };
@@ -734,17 +821,87 @@ const RoyaleUI = (() => {
     else if (!shift) picked = new Set();
     hud();
   }
-  function sendOrder(o) { if (mode !== 'play' || paused) return; fail(submit({ type: 'order', ids: selIds(), order: o })); hud(); }
+  function sendOrder(o) { if (mode !== 'play' || paused) return; if (fail(submit({ type: 'order', ids: selIds(), order: o }))) afterOrder(); hud(); }
+  function refreshKeyLabels() {                                          // button texts and tooltips always show the current keys
+    if (!ordBtns.attack) return; const L = lab;
+    ordBtns.attack.textContent = 'Attack \u00B7 ' + L('attack'); ordBtns.attack.title = 'Roam and fight as normal (' + L('attack') + '). ' + L('deployAttack') + ': new pieces start in Attack';
+    ordBtns.hold.textContent = 'Hold \u00B7 ' + L('hold'); ordBtns.hold.title = 'Guard the square you stand on: hit what is in reach, then walk back to it (' + L('hold') + '). ' + L('deployHold') + ': new pieces start in Hold';
+    mvBtn.textContent = 'Move \u00B7 ' + L('move'); mvBtn.title = 'Then click a square: the Rooks and the King you selected go there (the centre first, then the squares around it). A Hold Rook makes it its new post. Other pieces ignore Move. (' + L('move') + ')';
+    fcBtn.textContent = 'Focus \u00B7 ' + L('focus'); fcBtn.title = 'Pick enemies: click one (or the nearest to the cursor), or drag a box over several. With pieces selected you can also hover an enemy and press ' + L('focus') + '. A piece\u2019s own priorities still come first.';
+    ordBtns.promote.textContent = 'Promote \u00B7 ' + L('promote'); ordBtns.promote.title = 'Pawns only: run for the enemy back rank, ignoring fights except a capture that moves you forward (' + L('promote') + ')';
+    desBtn.textContent = 'Deselect \u00B7 ' + L('deselect'); desBtn.title = 'Clear the selection (' + L('deselect') + ', Esc, or click empty ground)';
+    depBtn.title = 'The stance new pieces start in. Click to switch, or ' + L('deployAttack') + ' / ' + L('deployHold') + '. Pieces already on the board are not affected.';
+  }
+  function setBinding(id, b) {                                           // rebinding: a key can belong to one action, so taking it frees the other
+    if (!settings.keys) settings.keys = {}; const a = KEY_ACTIONS.find(x => x[0] === id); if (!a) return; let freed = null;
+    if (b) KEY_ACTIONS.forEach(x => { if (x[0] !== id && bindingOf(x[0]) === b) { settings.keys[x[0]] = ''; freed = x[1]; } });
+    if (b === a[2]) delete settings.keys[id]; else settings.keys[id] = b;
+    saveSettings(); refreshKeyLabels(); if (freed) toast('That key now belongs to \u201C' + a[1] + '\u201D; \u201C' + freed + '\u201D is unbound', false, 2600);
+  }
+  let rebinding = null, rebindRedraw = null;
+  function captureKey(e) {
+    const k = e.key || ''; if (e.stopPropagation) e.stopPropagation(); if (e.preventDefault) e.preventDefault();
+    if (k === 'Escape') { rebinding = null; if (rebindRedraw) rebindRedraw(); return; }
+    if (MODKEYS.indexOf(k) >= 0) return;                                 // wait for the real key
+    setBinding(rebinding, k === 'Backspace' || k === 'Delete' ? '' : bindingOfEvent(e)); rebinding = null; if (rebindRedraw) rebindRedraw();
+  }
   function sendPromoteTo(p) { if (mode !== 'play' || paused) return; fail(submit({ type: 'promoteTo', ids: selIds(), piece: p })); hud(); }
+  // Move / Focus / deploy stance. Move and Focus are "armed" modes: press the key (or button), then click the board. Shift keeps the mode armed.
+  const costOfT = t => (Royale.DEFS[t] ? Royale.DEFS[t].cost : 9);
+  function clearSel() { picked = new Set(); arm = null; hud(); }
+  function afterOrder() { if (settings.deselectAfter) picked = new Set(); }
+  function armMode(m) {
+    if (mode !== 'play' || paused || spec) return;
+    if (arm === m) { arm = null; toast(''); hud(); return; }
+    if (!selIds().length) { toast('Select pieces first', false, 1400); return; }
+    arm = m; sel = -1; kingMode = false; toast(m === 'move' ? 'Click a square to send them there' : 'Click or drag a box over enemies to focus them', false, 2200); hud();
+  }
+  function sendMove(x, y, keep) {
+    const r = submit({ type: 'move', ids: selIds(), x, y });
+    if (!r.ok) toast(cap(r.reason), false, 1400); else { toast(''); if (!keep) arm = null; afterOrder(); }
+    hud();
+  }
+  function foePick(x, y) {                                              // the enemy a click or V would pick: the exact square, else the nearest enemy piece in the 3x3 around it (the dearest on a tie), else a tower under the cursor
+    if (!sim) return null; const us = sim.st.units.filter(v => v.side !== me && !v.dead);
+    const exact = us.find(v => v.x === x && v.y === y); if (exact) return { id: exact.id, x: exact.x, y: exact.y };
+    const near = us.filter(v => Math.max(Math.abs(v.x - x), Math.abs(v.y - y)) <= 1).sort((a, b) => (Math.abs(a.x - x) + Math.abs(a.y - y)) - (Math.abs(b.x - x) + Math.abs(b.y - y)) || costOfT(b.t) - costOfT(a.t) || a.id - b.id)[0];
+    if (near) return { id: near.id, x: near.x, y: near.y };
+    const w = sim.st.towers.find(v => v.side !== me && v.hp > 0 && x >= v.x0 && x < v.x0 + v.w && y >= v.y0 && y < v.y0 + v.h); return w ? { id: w.id, x, y, tower: true } : null;
+  }
+  function sendFocus(ids, keep) {
+    if (!ids.length) { toast('No enemy there', false, 1400); return; }
+    const r = submit({ type: 'focus', ids: selIds(), targets: ids });
+    if (!r.ok) toast(cap(r.reason), false, 1400); else { toast(''); if (!keep) arm = null; afterOrder(); }
+    hud();
+  }
+  const us_canFocus = () => !!sim && selIds().some(id => { const u = sim.st.units.find(v => v.id === id); return u && Royale.FOCUS_TYPES.indexOf(u.t) >= 0; });
+  function focusFromHover() {                                           // V: with pieces selected, focus the enemy under (or next to) the cursor; otherwise arm Focus
+    if (mode !== 'play' || paused || spec) return;
+    const f = hover && selIds().length ? foePick(hover.x, hover.y) : null;
+    if (f) sendFocus([f.id], true); else armMode('focus');
+  }
+  function setDeploy(st) { if (mode !== 'play' || paused || spec) return; if (fail(submit({ type: 'deployStance', stance: st }))) toast('New pieces start in ' + cap(st), false, 1400); hud(); }
   // ---- input
   function onKey(e) {
-    if (!root || !visible) return; const k = (e.key || '').toLowerCase();
-    if (overlayOn || drawerOn) { if (k === 'escape') { if (overlayOn) closeOverlay(); else closeDrawer(); e.stopPropagation(); } return; }
-    if (mode !== 'play' || (e.target && e.target.tagName === 'INPUT')) return; const hot = HOT.map(h => h.toLowerCase()).indexOf(k);
-    if (hot >= 0) { pick(hot); e.stopPropagation(); }
-    else if (k >= '1' && k <= '5') { if (e.ctrlKey || e.metaKey) saveGroup(Number(k)); else recallGroup(Number(k)); if (e.preventDefault) e.preventDefault(); e.stopPropagation(); }
-    else if (k === 'a' && !e.ctrlKey && !e.metaKey) { selectAll(); e.stopPropagation(); }
-    else if (k === 'escape') { sel = -1; kingMode = false; picked = new Set(); hud(); e.stopPropagation(); }
+    if (rebinding) { captureKey(e); return; }
+    if (!root || !visible) return; const k = (e.key || '').toLowerCase(), act = actionFor(e);
+    if (overlayOn || drawerOn) { if (k === 'escape' || (act === 'guide' && drawerOn && !overlayOn)) { if (overlayOn) closeOverlay(); else closeDrawer(); e.stopPropagation(); } return; }
+    if (mode !== 'play' || (e.target && e.target.tagName === 'INPUT')) return;
+    if (k === 'escape') { if (arm) { arm = null; toast(''); } else { sel = -1; kingMode = false; picked = new Set(); } hud(); e.stopPropagation(); return; }
+    if (!act) return; let used = true;
+    if (/^card[1-4]$/.test(act)) pick(Number(act.slice(4)) - 1);
+    else if (/^save[1-5]$/.test(act)) saveGroup(Number(act.slice(4)));
+    else if (/^recall[1-5]$/.test(act)) recallGroup(Number(act.slice(6)));
+    else if (act === 'selectAll') selectAll();
+    else if (act === 'deselect') clearSel();
+    else if (act === 'attack' || act === 'hold' || act === 'promote') sendOrder(act);
+    else if (act === 'deployAttack') setDeploy('attack');
+    else if (act === 'deployHold') setDeploy('hold');
+    else if (act === 'move') armMode('move');
+    else if (act === 'focus') focusFromHover();
+    else if (act === 'guide') { if (drawerOn) closeDrawer(); else openGuide(); }
+    else used = false;                                                   // the royal ability keys do nothing yet
+    if (used) { if (e.preventDefault && /^(save|recall)/.test(act)) e.preventDefault(); e.stopPropagation(); }
   }
   function cellAt(e) {                                                  // screen position -> board square (your side is at the bottom)
     const r = canvas.getBoundingClientRect(), W = Royale.CONSTANTS.W, H = Royale.CONSTANTS.H;
@@ -752,10 +909,12 @@ const RoyaleUI = (() => {
     return me === 'w' ? { x: cx, y: H - 1 - cy } : { x: W - 1 - cx, y: cy };
   }
   function onDown(e) {
-    if (mode !== 'play' || paused || spec) return; const c = cellAt(e);
+    if (mode !== 'play' || paused || spec || e.button === 2) return; const c = cellAt(e);
     if (canvas.setPointerCapture && e.pointerId != null) { try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not fatal */ } }
     if (sel >= 0) { if (fail(submit({ type: 'deploy', slot: sel, x: c.x, y: c.y }))) sel = -1; hud(); return; }
     if (kingMode) { if (fail(submit({ type: 'kingOut', x: c.x, y: c.y }))) { kingMode = false; toast(''); } hud(); return; }
+    if (arm === 'move') { sendMove(c.x, c.y, !!e.shiftKey); return; }
+    if (arm === 'focus') { drag = { x0: c.x, y0: c.y, x1: c.x, y1: c.y, shift: !!e.shiftKey, focus: true }; return; }
     drag = { x0: c.x, y0: c.y, x1: c.x, y1: c.y, shift: !!e.shiftKey };
   }
   function inspect(x, y) {
@@ -768,6 +927,11 @@ const RoyaleUI = (() => {
   function onMove(e) { if (!sim) return; hover = cellAt(e); if (drag) { drag.x1 = hover.x; drag.y1 = hover.y; } infoEl.textContent = inspect(hover.x, hover.y); }
   function onUp(e) {
     if (!drag || mode !== 'play') { drag = null; return; } const c = cellAt(e), d = drag; drag = null; d.x1 = c.x; d.y1 = c.y;
+    if (d.focus) {
+      if (d.x0 !== d.x1 || d.y0 !== d.y1) { const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1); sendFocus(sim.st.units.filter(v => v.side !== me && !v.dead && v.x >= x0 && v.x <= x1 && v.y >= y0 && v.y <= y1).map(v => v.id), d.shift); }
+      else { const f = foePick(c.x, c.y); sendFocus(f ? [f.id] : [], d.shift); }
+      return;
+    }
     if (d.x0 !== d.x1 || d.y0 !== d.y1) boxSelect(d, d.shift); else clickCell(c.x, c.y, d.shift);
   }
   // ---- HUD
@@ -779,15 +943,17 @@ const RoyaleUI = (() => {
     if (stats && stats.tickSeen !== s.tick) { stats.tickSeen = s.tick; ['w', 'b'].forEach(x => { if (s.mat[x] >= K.MAT_MAX) stats[x].full++; }); }
     hand.forEach((c, i) => { const id = h.hand[i]; if (!id) return; const d = Royale.CARDS[id];
       if (c.card !== id) { c.card = id; setIcon(c.g, id); c.n.textContent = d.name; c.b.title = d.name + ' (cost ' + d.cost + '). ' + (CARD_TEXT[id] || '') + (d.kind === 'piece' ? ' Health ' + d.hp + ', Damage ' + d.dmg + ', acts every ' + secs(d.cd) + '.' : ''); }
-      c.c.textContent = String(d.cost); c.k.textContent = HOT[i] + ' \u00B7 ' + KIND[d.kind]; c.b.className = 'rcard' + (sel === i ? ' sel' : '') + (s.mat[me] < d.cost ? ' poor' : '') + ((s.premoves || []).some(p => p.side === me && p.card === id) ? ' wait' : ''); });
+      c.c.textContent = String(d.cost); c.k.textContent = lab('card' + (i + 1)) + ' \u00B7 ' + KIND[d.kind]; c.b.className = 'rcard' + (sel === i ? ' sel' : '') + (s.mat[me] < d.cost ? ' poor' : '') + ((s.premoves || []).some(p => p.side === me && p.card === id) ? ' wait' : ''); });
     if (h.next) { if (nextEl.card !== h.next) { nextEl.card = h.next; setIcon(nextEl.g, h.next); nextEl.nm.textContent = Royale.CARDS[h.next].name; } }
     const left = s.tick < K.REGULAR ? Math.ceil((K.REGULAR - s.tick) * K.TICK_MS / 1000) : 0;
     timerEl.textContent = s.tick < K.REGULAR ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'OVERTIME';
     const ids = selIds(), us = ids.map(id => s.units.find(u => u.id === id)).filter(Boolean), counts = {};
     us.forEach(u => { const n = u.king ? 'King' : Royale.DEFS[u.t].name; counts[n] = (counts[n] || 0) + 1; });
     selInfo.textContent = us.length ? 'Selected: ' + Object.keys(counts).map(n => counts[n] + ' ' + n).join(', ') : 'Nothing selected (drag a box, click, or Select all)';
-    ['attack', 'hold', 'promote'].forEach(o => { const ok = us.some(u => Royale.ORDERS[u.t] && Royale.ORDERS[u.t].indexOf(o) >= 0); ordBtns[o].className = 'rbtn' + (ok ? '' : ' off') + (us.some(u => u.stance === o) && ok ? ' on' : ''); });
-    promoRow.className = 'rpromo' + (us.some(u => u.t === 'p') ? '' : ' hidden');
+    ['attack', 'hold', 'promote'].forEach(o => { const ok = us.some(u => Royale.ORDERS[u.t] && Royale.ORDERS[u.t].indexOf(o) >= 0); ordBtns[o].className = 'rbtn' + (ok ? '' : ' off') + (o === 'promote' && !us.some(u => Royale.isPawnT(u.t)) ? ' hidden' : '') + ((o === 'promote' ? us.some(u => u.dir === 'promote') : us.some(u => (u.stance || 'attack') === o && !u.king)) && ok ? ' on' : ''); });
+    mvBtn.className = 'rbtn' + (us.some(u => u.king || Royale.MOVE_TYPES.indexOf(u.t) >= 0) ? '' : ' off') + (arm === 'move' ? ' on' : ''); fcBtn.className = 'rbtn' + (us.some(u => Royale.FOCUS_TYPES.indexOf(u.t) >= 0) ? '' : ' off') + (arm === 'focus' ? ' on' : '');
+    desBtn.className = 'rbtn' + (us.length || arm ? '' : ' off'); depBtn.textContent = 'New pieces: ' + cap((s.deployStance && s.deployStance[me]) || 'attack'); depBtn.className = 'rbtn rdep' + (s.deployStance && s.deployStance[me] === 'hold' ? ' on' : '');
+    promoRow.className = 'rpromo' + (us.some(u => Royale.isPawnT(u.t)) ? '' : ' hidden');
     const kg = s.king[me], myF = s.towers.find(t => t.side === me && t.kind === 'fortress'), kUnit = s.units.find(u => u.king && u.side === me), locked = kg.out && kUnit && s.tick < kg.lock && kUnit.hp > K.KING_LOW * kUnit.maxhp;
     kingBtn.textContent = kg.dead ? 'King has fallen' : kg.out ? (!myF || myF.hp <= 0 ? 'No Fortress to return to' : locked ? 'Recall in ' + Math.ceil((kg.lock - s.tick) * K.TICK_MS / 1000) + ' s' : 'Recall King') : s.tick < kg.cd ? 'King resting ' + Math.ceil((kg.cd - s.tick) * K.TICK_MS / 1000) + 's' : kingMode ? 'Cancel King' : 'Send King';
     kingBtn.className = 'rbtn rking' + (kingMode ? ' on' : '') + (kg.dead || locked || (kg.out && (!myF || myF.hp <= 0)) || (!kg.out && s.tick < kg.cd) ? ' off' : '');
@@ -867,6 +1033,7 @@ const RoyaleUI = (() => {
       const col = w.side === 'w' ? '#d9d4c3' : '#3a3a3a', edge = w.side === 'w' ? '#4a4338' : '#bbb';
       [[0.14, 0.4], [0.62, 0.3]].forEach(o => { const x0 = rx + pw * o[0], wd = pw * (w.w > 2 ? 0.22 : 0.3), y1 = ry + ph * 0.88; ctx.fillStyle = col; ctx.strokeStyle = edge; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0, y1); ctx.lineTo(x0, ry + ph * (0.55 + o[1] * 0.2)); ctx.lineTo(x0 + wd * 0.35, ry + ph * (0.62 + o[1] * 0.1)); ctx.lineTo(x0 + wd * 0.65, ry + ph * (0.5 + o[1] * 0.25)); ctx.lineTo(x0 + wd, ry + ph * 0.7); ctx.lineTo(x0 + wd, y1); ctx.closePath(); ctx.fill(); ctx.stroke(); });
     };
+    (s.zones || []).forEach(z => { const r = [Math.min(z.y0, z.y1), Math.max(z.y0, z.y1)], n = r[1] - r[0] + 1, a = Math.max(0.15, Math.min(0.55, (z.until - s.tick) / 4 * 0.55)); ctx.fillStyle = 'rgba(' + SPELL_COL.skewer + ',' + a + ')'; ctx.fillRect(RX(z.x, 1) + 3, RY(r[0], n) + 3, cell - 6, cell * n - 6); });
     s.barr.forEach(b => { const left = b.until - s.tick; ctx.globalAlpha = left < 8 && Math.floor(t / 120) % 2 ? 0.45 : 1; outlined('barr', '#f1dfae', '#3a2410', CX(b.x), CY(b.y), cell * 0.98); ctx.globalAlpha = 1; });
     // ---- towers: just their shape, as big as the squares they cover, in their side's colour with an outline (no filled square)
     s.towers.forEach(w => {
@@ -887,6 +1054,7 @@ const RoyaleUI = (() => {
       const pk = deployAt[u.id] && t - deployAt[u.id] < 280 ? (t - deployAt[u.id]) / 280 : 1, sc = pk < 1 ? 1 + 2.70158 * Math.pow(pk - 1, 3) + 1.70158 * Math.pow(pk - 1, 2) : 1;      // a little pop when it is placed
       ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
       badge(cx, cy, r, u.t, u.side, u.king);
+      if ((u.hasteUntil || 0) > s.tick) { ctx.save(); ctx.strokeStyle = 'rgba(110,235,120,.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, cell * 0.47, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }   // hasted: a green ring
       if ((u.frozenUntil || 0) > s.tick) { const iw = cell * 0.92; ctx.fillStyle = 'rgba(150,215,255,.42)'; ctx.strokeStyle = 'rgba(230,248,255,.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.rect(cx - iw / 2, cy - iw / 2, iw, iw); ctx.fill(); ctx.stroke();      // frozen: an ice block
         ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - iw * 0.32, cy - iw * 0.4); ctx.lineTo(cx - iw * 0.4, cy - iw * 0.1); ctx.moveTo(cx + iw * 0.1, cy - iw * 0.44); ctx.lineTo(cx + iw * 0.38, cy - iw * 0.2); ctx.moveTo(cx - iw * 0.1, cy + iw * 0.42); ctx.lineTo(cx + iw * 0.3, cy + iw * 0.18); ctx.stroke(); text('\u2744', cx + iw * 0.34, cy - iw * 0.36, cell * 0.3, '#e8f8ff', '#2a6a9a'); }
       if (ht) { ctx.globalAlpha = 0.85 * ht; iconDraw(u.t, '#ffffff', cx, cy, r * 2.4); ctx.globalAlpha = 1; }
@@ -896,22 +1064,52 @@ const RoyaleUI = (() => {
       if (u.stance === 'hold' || u.stance === 'promote') text(u.stance === 'hold' ? 'H' : 'P', cx - r * 0.8, cy - r * 0.8, cell * 0.3, '#d33', '#fff');
       if (settings.cd) { const wait = u.ready - s.tick, frac = wait <= 0 ? 1 : 1 - wait / Math.max(u.cd, wait); ctx.fillStyle = '#000'; ctx.fillRect(cx - r, cy + r + 1, 2 * r, 3); ctx.fillStyle = '#fff'; ctx.fillRect(cx - r, cy + r + 1, 2 * r * frac, 3); }
       if (settings.hp && u.maxhp > 1) hpBar(cx - r, cy - r - 7, 2 * r, 6, u.hp, u.maxhp);
+      if (u.fixed && u.expire != null && u.life) { const f = Math.max(0, Math.min(1, (u.expire - s.tick) / u.life)); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(cx - r, cy + r + 2, 2 * r, 4); ctx.fillStyle = f > 0.25 ? 'rgba(240,200,70,.95)' : 'rgba(255,90,60,.95)'; ctx.fillRect(cx - r, cy + r + 2, 2 * r * f, 4); }   // a building's remaining life
       if (u.recallAt) { ctx.beginPath(); ctx.arc(cx, cy, r + 5, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(180,120,255,.95)'; ctx.lineWidth = 2; ctx.stroke(); }
       if (u.side === me && picked.has(u.id)) { ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
     });
+    // ---- orders: arrows for Move, lines and crosshairs for Focus, a marker at a Hold post
+    {
+      const arrow = (x0, y0, x1, y1, col, lw, dash) => {
+        const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy); if (L < cell * 0.6) return; const ux = dx / L, uy = dy / L, hs = cell * 0.3;
+        ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; if (dash && ctx.setLineDash) ctx.setLineDash([6, 5]);
+        ctx.beginPath(); ctx.moveTo(x0 + ux * cell * 0.3, y0 + uy * cell * 0.3); ctx.lineTo(x1 - ux * hs * 0.5, y1 - uy * hs * 0.5); ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - ux * hs - uy * hs * 0.55, y1 - uy * hs + ux * hs * 0.55); ctx.lineTo(x1 - ux * hs + uy * hs * 0.55, y1 - uy * hs - ux * hs * 0.55); ctx.closePath(); ctx.fill(); ctx.restore();
+      };
+      const cross = (cx, cy, rr, col, lw) => { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.moveTo(cx - rr * 1.35, cy); ctx.lineTo(cx - rr * 0.55, cy); ctx.moveTo(cx + rr * 0.55, cy); ctx.lineTo(cx + rr * 1.35, cy); ctx.moveTo(cx, cy - rr * 1.35); ctx.lineTo(cx, cy - rr * 0.55); ctx.moveTo(cx, cy + rr * 0.55); ctx.lineTo(cx, cy + rr * 1.35); ctx.stroke(); ctx.restore(); };
+      const targeted = new Set(), nowOf = id => { const v = s.units.find(w => w.id === id); if (v) return { x: CX(v.x), y: CY(v.y) }; const w = s.towers.find(q => q.id === id); return w ? { x: RX(w.x0, w.w) + cell * w.w / 2, y: RY(w.y0, w.h) + cell * w.h / 2 } : null; };
+      s.units.forEach(u => {
+        if (u.side !== me || spec) return; const isSel = picked.has(u.id);
+        if (u.go) arrow(CX(u.x), CY(u.y), CX(u.go.x), CY(u.go.y), isSel ? 'rgba(255,215,0,.95)' : 'rgba(255,215,0,.4)', isSel ? 3 : 2);
+        if (u.king && u.goal && (u.goal.x !== u.x || u.goal.y !== u.y)) arrow(CX(u.x), CY(u.y), CX(u.goal.x), CY(u.goal.y), isSel ? 'rgba(255,215,0,.95)' : 'rgba(255,215,0,.4)', isSel ? 3 : 2);
+        if (u.focus) u.focus.forEach(id => { targeted.add(id); const g = nowOf(id); if (g && isSel) { ctx.save(); ctx.strokeStyle = 'rgba(255,70,70,.6)'; ctx.lineWidth = 1.5; if (ctx.setLineDash) ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(CX(u.x), CY(u.y)); ctx.lineTo(g.x, g.y); ctx.stroke(); ctx.restore(); } });
+        if (isSel && u.stance === 'hold' && u.post && (u.post.x !== u.x || u.post.y !== u.y)) { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; if (ctx.setLineDash) ctx.setLineDash([3, 3]); ctx.strokeRect(X(u.post.x) + 4, Y(u.post.y) + 4, cell - 8, cell - 8); ctx.restore(); }
+      });
+      targeted.forEach(id => { const v = s.units.find(w => w.id === id); if (v) cross(CX(v.x), CY(v.y), cell * 0.5, 'rgba(255,60,60,.95)', 2); else { const w = s.towers.find(q => q.id === id); if (w) { ctx.strokeStyle = 'rgba(255,60,60,.95)'; ctx.lineWidth = 3; ctx.strokeRect(RX(w.x0, w.w) + 2, RY(w.y0, w.h) + 2, cell * w.w - 4, cell * w.h - 4); } } });
+      if (playing && !spec && hover && sel < 0 && !kingMode && selIds().length) {
+        if (arm === 'move') { picked.forEach(id => { const u = s.units.find(v => v.id === id); if (u) arrow(CX(u.x), CY(u.y), CX(hover.x), CY(hover.y), 'rgba(255,255,255,.75)', 2, true); }); ctx.strokeStyle = 'rgba(255,215,0,.95)'; ctx.lineWidth = 3; ctx.strokeRect(X(hover.x) + 2, Y(hover.y) + 2, cell - 4, cell - 4); }
+        else if (arm === 'focus' || us_canFocus()) {
+          if (arm === 'focus') { ctx.save(); ctx.strokeStyle = 'rgba(255,120,60,.7)'; ctx.lineWidth = 1.5; if (ctx.setLineDash) ctx.setLineDash([4, 3]); ctx.strokeRect(X(hover.x - 1 < 0 ? 0 : hover.x - 1) + 1, Y(hover.y + 1) + 1, cell * 3 - 2, cell * 3 - 2); ctx.restore(); }
+          const f = foePick(hover.x, hover.y); if (f && !f.tower) cross(CX(f.x), CY(f.y), cell * (0.5 + 0.05 * Math.sin(t / 120)), arm === 'focus' ? 'rgba(255,140,40,.98)' : 'rgba(255,140,40,.55)', arm === 'focus' ? 3 : 2); else if (f && arm === 'focus') { ctx.strokeStyle = 'rgba(255,140,40,.98)'; ctx.lineWidth = 3; ctx.strokeRect(X(f.x) + 2, Y(f.y) + 2, cell - 4, cell - 4); }
+        }
+      }
+    }
     // ---- spell areas, and the placement preview (a see-through copy of what you are about to put down)
+    const stripOf = (side, y) => { const n = Royale.SPELLS.skewer.len; return side === 'w' ? [y, Math.min(K.H - 1, y + n - 1)] : [Math.max(0, y - n + 1), y]; };
+    const strip = (x, side, y, col, lw) => { const r = stripOf(side, y), n = r[1] - r[0] + 1; ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.strokeRect(RX(x, 1) + 2, RY(r[0], n) + 2, cell - 4, cell * n - 4); };
     const area = (cx, cy, rr, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; if (rr == null) ctx.strokeRect(RX(cx - 1, 3) + 2, RY(cy, 1) + 2, cell * 3 - 4, cell - 4); else ctx.strokeRect(RX(cx - rr, 2 * rr + 1) + 2, RY(cy - rr, 2 * rr + 1) + 2, cell * (2 * rr + 1) - 4, cell * (2 * rr + 1) - 4); };
-    s.spells.forEach(p => { const sp = Royale.SPELLS[p.card]; area(p.x, p.y, p.card === 'barr' ? null : sp.r, 'rgba(' + SPELL_COL[p.card] + ',.95)', 3); spellIcon(p.card, p.x, p.y, 0.6 + 0.3 * Math.sin(t / 90)); });
+    s.spells.forEach(p => { const sp = Royale.SPELLS[p.card]; if (p.card === 'skewer') strip(p.x, p.side, p.y, 'rgba(' + SPELL_COL.skewer + ',.95)', 3); else area(p.x, p.y, p.card === 'barr' ? null : sp.r, 'rgba(' + SPELL_COL[p.card] + ',.95)', 3); spellIcon(p.card, p.x, p.y, 0.6 + 0.3 * Math.sin(t / 90)); });
     if (playing && !spec && hover) {
-      if (info && info.kind === 'spell') { area(hover.x, hover.y, card === 'barr' ? null : info.r, 'rgba(' + SPELL_COL[card] + ',.9)', 2); if (!dragging) spellIcon(card, hover.x, hover.y); }
+      if (info && info.kind === 'spell' && card === 'skewer') { strip(hover.x, me, hover.y, 'rgba(' + SPELL_COL.skewer + ',.9)', 2); if (!dragging) spellIcon(card, hover.x, hover.y); }
+      else if (info && info.kind === 'spell') { area(hover.x, hover.y, card === 'barr' ? null : info.r, 'rgba(' + SPELL_COL[card] + ',.9)', 2); if (!dragging) spellIcon(card, hover.x, hover.y); }
       else if (info || kingMode) {
         const ok = kingMode ? !sim.can(me, { type: 'kingOut', x: hover.x, y: hover.y }) : !sim.can(me, { type: 'deploy', slot: sel, x: hover.x, y: hover.y }), waiting = ok && !kingMode && !!sim.check(me, sel, hover.x, hover.y), col = ok ? (waiting ? 'rgba(255,160,50,.95)' : 'rgba(90,255,90,.95)') : 'rgba(255,80,80,.95)';
         const spots = []; if (!kingMode && info.kind === 'phalanx') { const c0 = sim.phalanxX(me, hover.x, hover.y) ?? sim.phalanxX(me, hover.x, hover.y, true), cc = c0 == null ? hover.x : c0; [-1, 0, 1].forEach(d => spots.push([cc + d, hover.y])); } else spots.push([hover.x, hover.y]);
-        spots.forEach(p => { if (!dragging) { ctx.globalAlpha = 0.6; badge(CX(p[0]), CY(p[1]), cell * 0.42, kingMode ? 'k' : (info.kind === 'phalanx' ? 'p' : card), me, kingMode); ctx.globalAlpha = 1; } ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.strokeRect(X(p[0]) + 2, Y(p[1]) + 2, cell - 4, cell - 4); if (!ok) { ctx.beginPath(); ctx.moveTo(X(p[0]) + cell * 0.25, Y(p[1]) + cell * 0.25); ctx.lineTo(X(p[0]) + cell * 0.75, Y(p[1]) + cell * 0.75); ctx.moveTo(X(p[0]) + cell * 0.75, Y(p[1]) + cell * 0.25); ctx.lineTo(X(p[0]) + cell * 0.25, Y(p[1]) + cell * 0.75); ctx.stroke(); } });
+        spots.forEach(p => { if (!dragging) { ctx.globalAlpha = 0.6; badge(CX(p[0]), CY(p[1]), cell * 0.42, kingMode ? 'k' : (info.kind === 'phalanx' ? (info.piece || 'p') : card), me, kingMode); ctx.globalAlpha = 1; } ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.strokeRect(X(p[0]) + 2, Y(p[1]) + 2, cell - 4, cell - 4); if (!ok) { ctx.beginPath(); ctx.moveTo(X(p[0]) + cell * 0.25, Y(p[1]) + cell * 0.25); ctx.lineTo(X(p[0]) + cell * 0.75, Y(p[1]) + cell * 0.75); ctx.moveTo(X(p[0]) + cell * 0.75, Y(p[1]) + cell * 0.25); ctx.lineTo(X(p[0]) + cell * 0.25, Y(p[1]) + cell * 0.75); ctx.stroke(); } });
       }
     }
     (s.premoves || []).forEach(p => {                                       // your placements waiting for a free square: orange, with a countdown ring (like a premove in chess)
-      if (p.side !== me) return; const c0 = p.card === 'ph' ? (sim.phalanxX(me, p.x, p.y, true) ?? p.x) : p.x, xs = p.card === 'ph' ? [-1, 0, 1].map(d => c0 + d) : [p.x], frac = Math.max(0, Math.min(1, (p.until - s.tick) / K.PREMOVE_TICKS));
+      if (p.side !== me) return; const isPh = Royale.CARDS[p.card] && Royale.CARDS[p.card].kind === 'phalanx', c0 = isPh ? (sim.phalanxX(me, p.x, p.y, true) ?? p.x) : p.x, xs = isPh ? [-1, 0, 1].map(d => c0 + d) : [p.x], frac = Math.max(0, Math.min(1, (p.until - s.tick) / K.PREMOVE_TICKS));
       xs.forEach(x => { ctx.fillStyle = 'rgba(255,150,40,.38)'; ctx.fillRect(X(x), Y(p.y), cell, cell); ctx.strokeStyle = 'rgba(255,170,60,.95)'; ctx.lineWidth = 3; ctx.strokeRect(X(x) + 2, Y(p.y) + 2, cell - 4, cell - 4); ctx.globalAlpha = 0.55; badge(CX(x), CY(p.y), cell * 0.42, p.card === 'ph' ? 'p' : p.card, me, false); ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(CX(x), CY(p.y), cell * 0.46, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * frac); ctx.stroke(); });
     });
     if (drag && (drag.x0 !== drag.x1 || drag.y0 !== drag.y1)) { const x0 = Math.min(drag.x0, drag.x1), x1 = Math.max(drag.x0, drag.x1), y0 = Math.min(drag.y0, drag.y1), y1 = Math.max(drag.y0, drag.y1); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; ctx.strokeRect(RX(x0, x1 - x0 + 1), RY(y0, y1 - y0 + 1), cell * (x1 - x0 + 1), cell * (y1 - y0 + 1)); }
@@ -955,5 +1153,5 @@ const RoyaleUI = (() => {
   if (typeof document !== 'undefined' && typeof location !== 'undefined' && document.readyState) setTimeout(autoJoin, 0);
   return { open, close, quit, _: { get sim() { return sim; }, get mode() { return mode; }, get msg() { return msgEl.textContent; }, get panelOpen() { return panel.className.indexOf('hidden') < 0; }, get rootOpen() { return visible; }, get cell() { return cell; }, get me() { return me; }, get netRole() { return netRole; }, get canvas() { return canvas; }, get panelEl() { return panel; }, get overlayEl() { return overlay; }, get overlayOn() { return overlayOn; }, get paused() { return paused; }, get ghost() { return dragGhost; }, get hand() { return hand; },
     get picked() { return Array.from(picked); }, get deck() { return deck.slice(); }, get kingMode() { return kingMode; }, get sel() { return sel; }, get selText() { return selInfo.textContent; }, get kingText() { return kingBtn.textContent; }, get info() { return infoEl.textContent; }, get settings() { return settings; }, get lowFlag() { return low; }, get stats() { return stats; }, get names() { return names; }, get chat() { return chat.slice(); }, get specN() { return specN; }, get spec() { return spec; }, get opp() { return oppEl.textContent; }, get chatShown() { return chatWrap.style.display !== 'none'; }, get panelText() { return panelBody.textContent || ''; }, get hover() { return hover; }, get fx() { return fx.slice(); },
-    get root() { return root; }, start: startBot, startBot, hostMatch, joinRoom, tick, render, pick, menu, sendEmote, showEmote, deckDrop, deckDown, askRematch, finishMatch, setEndDelay: n => { endDelay = n; }, get ending() { return ending; }, settingsPanel: openOptions, openOptions, closeOverlay, helpPanel: openGuide, openGuide, closeDrawer, deckPanel, friendsPanel: playPanel, playPanel, quit, togglePause, cellAt, key: onKey, selectAll, sendOrder, sendPromoteTo, kingButton, onNetMsg, cleanCmd, sendChat, cardDown, cardMove, cardUp, setLevel: l => { level = l; }, setDeck: d => { decks = decks.filter(x => x.id !== '_test'); decks.push({ id: '_test', name: 'Test deck', cards: d.slice() }); activeDeck = '_test'; syncDeck(); }, setSetting: (k, v) => { settings[k] = v; }, setGame: (k, v) => { game[k] = v; }, get game() { return game; }, get drawerOn() { return drawerOn; }, get decks() { return decks.slice(); }, get activeDeck() { return activeDeck; }, get pfps() { return pfps; }, get palette() { return boardColors(); }, newDeck, renameDeck, deleteDeck, toggleDeck, optionsBox, gameOptionsText: GAME_TEXT, userOptionsText: SETTING_TEXT } };
+    get root() { return root; }, start: startBot, startBot, hostMatch, joinRoom, tick, render, pick, menu, sendEmote, showEmote, deckDrop, deckDown, askRematch, finishMatch, setEndDelay: n => { endDelay = n; }, get ending() { return ending; }, openProfile, get profile() { return prof(); }, settingsPanel: openOptions, openOptions, closeOverlay, helpPanel: openGuide, openGuide, closeDrawer, deckPanel, friendsPanel: playPanel, playPanel, quit, togglePause, cellAt, key: onKey, bindingOf, actionFor, setBinding, KEY_ACTIONS, startRebind: id => { rebinding = id; }, get rebinding() { return rebinding; }, selectAll, sendOrder, armMode, sendMove, sendFocus, foePick, focusFromHover, setDeploy, clearSel, get arm() { return arm; }, sendPromoteTo, kingButton, onNetMsg, cleanCmd, sendChat, cardDown, cardMove, cardUp, setLevel: l => { level = l; }, setDeck: d => { decks = decks.filter(x => x.id !== '_test'); decks.push({ id: '_test', name: 'Test deck', cards: d.slice() }); activeDeck = '_test'; syncDeck(); }, setSetting: (k, v) => { settings[k] = v; }, setGame: (k, v) => { game[k] = v; }, get game() { return game; }, get drawerOn() { return drawerOn; }, get decks() { return decks.slice(); }, get activeDeck() { return activeDeck; }, get pfps() { return pfps; }, get palette() { return boardColors(); }, newDeck, renameDeck, deleteDeck, toggleDeck, optionsBox, gameOptionsText: GAME_TEXT, userOptionsText: SETTING_TEXT } };
 })();

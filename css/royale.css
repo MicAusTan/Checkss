@@ -239,3 +239,13 @@
   #royaleUI .rprof, #royaleUI .rpause { display:none; } #royaleUI .rquit { font-size:0; padding:0 10px; } #royaleUI .rquit::after { content:'Quit'; font-size:.8rem; }
   #royaleUI .rleft .rmat { width:80px; } #royaleUI .rcard { width:64px; padding:4px 2px; } #royaleUI .rcard .n { font-size:.66rem; } #royaleUI .rcard .g svg { width:1.6rem; height:1.6rem; } #royaleUI .rmatnum { font-size:1.7rem; }
 }
+
+/* profile */
+#royaleUI .rprof { cursor:pointer; } #royaleUI .rprof:hover { border-color:#779556; }
+#royaleUI .rav.big { width:64px; height:64px; font-size:1.6rem; } #royaleUI .rprofedit { display:flex; gap:14px; align-items:center; justify-content:center; } #royaleUI .rprofcol { display:flex; flex-direction:column; gap:8px; align-items:flex-start; } #royaleUI .rprofcol .rname { width:14em; }
+#royaleUI .rprofrow { display:flex; align-items:center; gap:10px; padding:6px 10px; background:var(--panel,#2d2f2b); border:1px solid var(--line,#4a4d46); border-radius:10px; text-align:left; } #royaleUI .rprofrow b { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width: 900px) {
+  #royaleUI .rcard { padding-top:16px; } #royaleUI .rcard .g { margin-top:2px; } #royaleUI .rcard .c { width:1.25rem; height:1.25rem; font-size:.7rem; top:2px; right:2px; } #royaleUI .rmatrate { display:none; }
+}
+/* order rework: hidden order buttons, the deploy-stance chip */
+#royaleUI .rbtn.hidden { display:none; } #royaleUI .rdep { flex-basis:100%; text-align:left; }
