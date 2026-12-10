@@ -7,10 +7,10 @@
    Ctrl+1..5 saves a group, 1..5 recalls it. King: Send / Recall. Built so a stub DOM can drive it (tests/royale_ui.test.js): elements come from createElement
    and are kept in variables, no innerHTML templates (innerHTML is only used to drop an icon SVG into a span). */
 const RoyaleUI = (() => {
-  const GLYPH = { p: '\u265F', n: '\u265E', b: '\u265D', r: '\u265C', q: '\u265B', k: '\u265A', '\u03b3': '\u03b3', '\u03c1': '\u03c1', '\u03c8': '\u03c8', '\u03be': '\u03be', '\u03bd': '\u03bd', '\u03c0': '\u03c0', '\u03c5': '\u03c5', haste: '\u00BB', skewer: '\u2195', sanct: '\u271A', ph: '\u265F\u265F\u265F', phb: '\u03c1\u03c1\u03c1', surge: '\u26A1', stampede: '\u2733', zug: '\u2744', barr: '\u25A6', fortress: '\u265A', bastion: '\u2656' };
+  const GLYPH = { p: '\u265F', n: '\u265E', b: '\u265D', r: '\u265C', q: '\u265B', k: '\u265A', '\u03b3': '\u03b3', '\u03c1': '\u03c1', '\u03c8': '\u03c8', '\u03be': '\u03be', 'k:warlord': '\u2694', 'k:warden': '\u26E8', 'k:cleric': '\u271A', 'k:mage': '\u2726', '\u03bd': '\u03bd', '\u03c0': '\u03c0', '\u03c5': '\u03c5', haste: '\u00BB', skewer: '\u2195', sanct: '\u271A', ph: '\u265F\u265F\u265F', phb: '\u03c1\u03c1\u03c1', surge: '\u26A1', stampede: '\u2733', zug: '\u2744', barr: '\u25A6', fortress: '\u265A', bastion: '\u2656' };
   // ---- keys: every action has a binding like 'KeyZ', 'Shift+KeyZ' or 'Ctrl+Digit1' (physical keys, so other keyboard layouts keep the same positions). Players can rebind them in Options > Controls.
   const KEY_ACTIONS = [['card1', 'Play card 1', 'Digit1'], ['card2', 'Play card 2', 'Digit2'], ['card3', 'Play card 3', 'Digit3'], ['card4', 'Play card 4', 'Digit4'],
-    ['ability1', 'Royal ability 1 (royals are not in the game yet)', 'KeyQ'], ['ability2', 'Royal ability 2', 'KeyW'], ['ability3', 'Royal ability 3', 'KeyE'], ['ultimate', 'Royal ultimate', 'KeyR'],
+    ['ability1', 'Royal ability 1', 'KeyQ'], ['ability2', 'Royal ability 2', 'KeyW'], ['ability3', 'Royal ability 3', 'KeyE'], ['ultimate', 'Royal ultimate', 'KeyR'],
     ['selectAll', 'Select all your pieces', 'KeyA'], ['deselect', 'Deselect', 'KeyS'],
     ['attack', 'Attack order', 'KeyZ'], ['hold', 'Hold order', 'KeyX'], ['move', 'Move order (then click a square)', 'KeyC'], ['focus', 'Focus order (hover an enemy, or then click / drag)', 'KeyV'], ['promote', 'Promote order (pawns)', 'KeyP'],
     ['deployAttack', 'New pieces start in Attack', 'Shift+KeyZ'], ['deployHold', 'New pieces start in Hold', 'Shift+KeyX'], ['guide', 'Open or close the guide', 'KeyG']];
@@ -35,9 +35,13 @@ const RoyaleUI = (() => {
     bastion: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 21.500V8.500H8V5.500h2.500v3h3v-3H16v3h2.500v13z" fill="currentColor"/><path d="M10.200 21.500v-4a1.800 1.800 0 0 1 3.600 0v4z" fill="#000a"/></svg>'
   };
   NEW_ICONS.haste = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l8 7-8 7z" fill="currentColor"/><path d="M12 5l8 7-8 7z" fill="currentColor"/></svg>';
-  NEW_ICONS.skewer = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l4 5h-3v10h3l-4 5-4-5h3V7H8z" fill="currentColor"/></svg>';
+  NEW_ICONS.skewer = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.500l5 6h-3.500v9H17l-5 6-5-6h3.500v-9H7z" fill="currentColor"/></svg>';   // up and down: the strip runs both ways from the square you pick
   NEW_ICONS.sanct = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" fill="currentColor"/></svg>';
-  NEW_ICONS.phb = NEW_ICONS.ph.replace('aria-hidden="true">', 'aria-hidden="true"><path d="M3 22L21 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/>');
+  NEW_ICONS['k:warlord'] = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 2.500l3.300 3.200L12 1.500l5.200 4.200 3.300-3.200L19 10H5z" fill="currentColor"/><rect x="6.500" y="11.400" width="11" height="2.200" rx="1" fill="currentColor"/><path d="M10.300 14.600h3.400L12 23z" fill="currentColor"/></svg>';   // a crown over a blade: the warlord
+  NEW_ICONS['k:warden'] = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.500l9 3.200v6.800c0 5.500-3.700 9.800-9 12-5.300-2.200-9-6.500-9-12V4.700z" fill="currentColor"/><path d="M8 17.500v-7.600h1.800v1.700h1.300V9.900h1.800v1.700h1.300V9.900H16v7.600z" fill="var(--det)"/></svg>';   // a shield with a tower on it: the warden
+  NEW_ICONS['k:cleric'] = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.500c2.600 2.400 4.300 5.200 4.800 8.500H7.200C7.700 6.700 9.400 3.900 12 1.500z" fill="currentColor"/><rect x="6" y="10.500" width="12" height="2.600" rx="1" fill="currentColor"/><path d="M10.700 13.600h2.600v3h3.400v2.600h-3.400v3.300h-2.600v-3.300H7.300v-2.600h3.400z" fill="currentColor"/><path d="M12 4.200v4.200M10 6.300h4" stroke="var(--det)" stroke-width="1.200" stroke-linecap="round"/></svg>';   // a mitre over a cross
+  NEW_ICONS['k:mage'] = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.800 1.500c.3 5 3.200 9.800 6 15H5.200c2.700-2.200 6.800-8.400 7.600-15z" fill="currentColor"/><ellipse cx="12" cy="18.200" rx="10" ry="3" fill="currentColor"/><path d="M12 8.200l1 2.500 2.500 1-2.500 1-1 2.500-1-2.500-2.500-1 2.500-1z" fill="var(--det)"/></svg>';   // a wizard hat with a star
+  NEW_ICONS.phb = '<svg viewBox="0 0 24 24" aria-hidden="true">' + [5, 12, 19].map(x => '<circle cx="' + (x + 1.6) + '" cy="7" r="2.3" fill="currentColor"/><g transform="translate(' + x + ' 20) skewX(-16) translate(' + (-x) + ' -20)"><path d="M' + (x - 3) + ' 18c.2-3.4 1.1-4.6 3-5.8 1.9 1.2 2.8 2.4 3 5.8z" fill="currentColor"/><rect x="' + (x - 3.4) + '" y="18" width="6.8" height="2.4" rx="1" fill="currentColor"/></g>').join('') + '</svg>';   // three pawns leaning diagonally
   const CARD_TEXT = {
     p: 'Cheap swarm piece. Marches forward and hits diagonally forward. It cannot attack an enemy standing right in front of it.',
     n: 'Charges for the Fortress, leaping over everything. Strikes from where it stands. Takes no orders.',
@@ -50,7 +54,7 @@ const RoyaleUI = (() => {
     '\u03c8': 'Slow tank. Steps one square in a straight line every 1 s but attacks only every 2 s (the first piece with two intervals). Hits hard for its size, and holds a lane.',
     phb: 'Three Berolina Pawns side by side on one rank. Same formation rules as the Phalanx. Berolinas count as their own pawn type for promotion: a Pawn and a Berolina can each have a promoted Queen alive.',
     ph: 'Three pawns side by side on one rank. If one of the three squares would be out of bounds or blocked, the formation slides one square over so all three fit.',
-    skewer: 'A strip 1 square wide and 7 long, running forward along a file from the square you pick. It lands after half a second and stays live for 1 s: every enemy piece standing on it, or stepping onto it, takes 2 damage once. Pieces only (towers are not hit), and your own pieces are safe.',
+    skewer: 'A strip 1 square wide and 7 long, centred on the square you pick (3 squares each way along the file). It lands after half a second and stays live for 1 s: every enemy piece standing on it, or stepping onto it, takes 2 damage once. Pieces only (towers are not hit), and your own pieces are safe.',
     sanct: 'Heals every friendly piece in a 3x3 area by 2 Health (up to its maximum). The King and towers are not healed.',
     haste: 'Friendly pieces in a 5x5 area act 1.5x as often for 6 s (their intervals shrink by a third). A hasted pawn no longer trades with an ordinary pawn: speed decides the duel.',
     '\u03c0': 'Building. Never moves. Shoots the nearest enemy piece within 4 squares (any direction, over anything) every 1.5 s. It never shoots towers. Disappears after 30 s. Enemy pieces can attack it like any piece.',
@@ -85,14 +89,14 @@ const RoyaleUI = (() => {
   const block = r => { const o = []; for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) o.push([x, y]); return o; };
   const PATTERN = {
     p: { mv: [[0, 1]], at: [[1, 1], [-1, 1]] }, n: { mv: KN_ }, b: { mv: rays(DIAG, 3) }, r: { mv: rays(ORTH, 3) }, q: { mv: rays(ORTH.concat(DIAG), 3) }, '\u03b3': { mv: CAM_ },
-    '\u03c0': { at: [[0, 2], [2, 0], [-2, 0], [0, -2], [2, 2], [-2, 2], [2, -2], [-2, -2]] }, '\u03c5': { at: [[0, 2], [2, 0], [-2, 0], [0, -2], [2, 2], [-2, 2], [2, -2], [-2, -2]] },
-    skewer: { dep: [[0, 0], [0, 1], [0, 2], [0, 3]] }, sanct: { dep: block(1) },
+    '\u03c0': {}, '\u03c5': {},
+    skewer: { dep: [[0, -3], [0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [0, 3]] }, sanct: { dep: block(1) },
     '\u03bd': { mv: rays(KN_.map(d => d), 1).concat(KN_.map(d => [d[0] * 2, d[1] * 2])) }, haste: { dep: block(2) },
     '\u03c1': { mv: [[1, 1], [-1, 1]], at: [[0, 1]] }, '\u03be': { mv: [[2, 2], [2, -2], [-2, 2], [-2, -2]] }, '\u03c8': { mv: ORTH }, phb: { dep: [[-1, 0], [0, 0], [1, 0]] },
     k: { mv: ORTH.concat(DIAG) }, ph: { dep: [[-1, 0], [0, 0], [1, 0]] }, surge: { dep: block(1) }, stampede: { dep: block(2) }, zug: { dep: block(1) }, barr: { dep: [[-1, 0], [0, 0], [1, 0]] }
   };
   const DEFAULT_SETTINGS = { cd: false, hp: true, flash: true, nums: true, sound: true, lowWarn: true, fb: true, autoRecall: false, deselectAfter: true, boardTheme: 'same' };      // YOUR options: how the screen looks and sounds on this device
-  const DEFAULT_GAME = { orderCd: 2, kingHeal: 'normal' };                                          // GAME options: rules of the matches you start (set on the Play screen)
+  const DEFAULT_GAME = { orderCd: 2, kingHeal: 'normal', royalPowers: false };                                          // GAME options: rules of the matches you start (set on the Play screen)
   const SETTING_TEXT = {
     cd: ['Cooldown bars under pieces', 'Shows how soon each piece acts again. Off by default.'], hp: ['Health bars', 'Black-and-white health bars on pieces with more than 1 Health.'],
     flash: ['Attack effects', 'Slashes, shots, flashes and rings where things are hit or destroyed.'], nums: ['Damage numbers', 'Small numbers float up when something takes damage.'],
@@ -103,12 +107,13 @@ const RoyaleUI = (() => {
   };
   const GAME_TEXT = {
     orderCd: ['Order cooldown', 'How long a piece must wait between orders (2 s or none).'],
-    kingHeal: ['King healing', 'A King at home heals once his Fortress has not been hit for a few seconds: Off, Normal (1 Health per second) or Fast (3 per second).']
+    kingHeal: ['King healing', 'A King at home heals once his Fortress has not been hit for a few seconds: Off, Normal (1 Health per second) or Fast (3 per second).'],
+    royalPowers: ['Royal powers', 'ON: each deck\u2019s royal (Warlord, Cleric, Mage...) has its passive and four abilities. OFF (default): every royal plays as the normal King with no powers.']
   };
   const BOARD_THEMES = [['same', 'Same as chess'], ['classic', 'Classic', '#f0d9b5', '#b58863'], ['green', 'Green', '#eeeed2', '#769656'], ['blue', 'Blue', '#dee3e6', '#8ca2ad'], ['slate', 'Slate', '#c9c9c9', '#6f6f6f'], ['rose', 'Rose', '#f3dede', '#b86f7a']];
   let root = null, visible = false, low = false, canvas = null, ctx = null, wrapEl = null, panel = null, panelBody = null, timerEl = null, msgEl = null, infoEl = null, hand = [], nextEl = null, pauseBtn = null, quitBtn = null, optBtn = null;
   let selInfo = null, ordBtns = {}, promoRow = null, kingBtn = null, allBtn = null, matNum = null, matPips = [], matRateEl = null, towerRows = null, overlay = null, overlayBody = null, dragGhost = null, toastTimer = null;
-  let sim = null, bot = null, timer = null, raf = 0, sel = -1, kingMode = false, arm = null, mvBtn = null, fcBtn = null, desBtn = null, depBtn = null, level = 'normal', paused = false, cell = 20, lastTime = 0, before = {}, fx = [], mode = 'menu', optPaused = false, overlayOn = false;
+  let sim = null, bot = null, timer = null, raf = 0, sel = -1, kingMode = false, arm = null, armSlot = 0, cardHint = null, skillTitle = null, skillBox = null, skillBtns = [], mvBtn = null, fcBtn = null, desBtn = null, depBtn = null, level = 'normal', paused = false, cell = 20, lastTime = 0, before = {}, fx = [], mode = 'menu', optPaused = false, overlayOn = false;
   let deck = null, picked = new Set(), groups = {}, hover = null, drag = null, cardDrag = null, suppressAt = -1e9, lastClick = null, settings = null, me = 'w', net = null, netRole = null, netInfo = '', rid = 0, stats = null, sideOf = {}, unitOf = {}, lowWarned = false, autoRecallAt = -99;
   let spec = false, specN = 0, names = { w: '', b: '' }, chat = [], lastRoom = null, matchTok = '', graceTimer = null, graceLeft = 0, reconTimer = null, reconTries = 0, reconnecting = false, byeSeen = false, roomShown = '', chatWrap = null, chatEl = null, chatIn = null, oppEl = null, lastChatAt = 0, hostChatAt = {}, guestHello = null;
   let infoBtn = null, infoShown = false, ending = false, endDelay = 2400, shakeUntil = 0, deckDrag = null, deckSuppress = -1e9, lastEmoteAt = 0, emoRow = null, emoBtn = null, prevKingLow = false, prevFortLow = false, rematchAsked = false, guestWantsRematch = false, deckSlots = [];
@@ -141,7 +146,7 @@ const RoyaleUI = (() => {
     const g = Object.assign({}, DEFAULT_GAME);
     try {
       const raw = JSON.parse(localStorage.getItem('cwfRoyaleGame') || 'null'), old = JSON.parse(localStorage.getItem('cwfRoyale') || '{}'), src = raw || old;
-      if (src.orderCd === 0 || src.orderCd === 2) g.orderCd = src.orderCd; if (['off', 'normal', 'fast'].indexOf(src.kingHeal) >= 0) g.kingHeal = src.kingHeal;
+      if (src.orderCd === 0 || src.orderCd === 2) g.orderCd = src.orderCd; if (['off', 'normal', 'fast'].indexOf(src.kingHeal) >= 0) g.kingHeal = src.kingHeal; if (typeof src.royalPowers === 'boolean') g.royalPowers = src.royalPowers;
     } catch (e) { /* defaults */ }
     return g;
   }
@@ -155,12 +160,13 @@ const RoyaleUI = (() => {
   function loadDecks() {
     try {
       const raw = JSON.parse(localStorage.getItem(DECK_KEY) || '{}'); decks = (Array.isArray(raw.list) ? raw.list : []).filter(d => d && typeof d.id === 'string' && Array.isArray(d.cards) && d.id !== 'default').slice(0, MAX_DECKS)
-        .map(d => ({ id: String(d.id).slice(0, 24), name: cleanTxt(d.name, 20) || 'My deck', cards: d.cards.filter(c => typeof c === 'string' && Royale.CARDS[c]).slice(0, 8) })); activeDeck = typeof raw.active === 'string' ? raw.active : 'default';
+        .map(d => ({ id: String(d.id).slice(0, 24), name: cleanTxt(d.name, 20) || 'My deck', cards: d.cards.filter(c => typeof c === 'string' && Royale.CARDS[c]).slice(0, 8), royal: Royale.ROYALS[d.royal] ? d.royal : 'sovereign' })); activeDeck = typeof raw.active === 'string' ? raw.active : 'default';
     } catch (e) { decks = []; activeDeck = 'default'; }
     syncDeck();
   }
   const saveDecks = () => { try { localStorage.setItem(DECK_KEY, JSON.stringify({ v: 1, active: activeDeck, list: decks.filter(d => d.id !== '_test') })); } catch (e) { /* not remembered */ } };
-  function newDeck(name, cards) { if (decks.length >= MAX_DECKS) return null; const d = { id: 'd' + Math.floor(now()).toString(36) + Math.floor(Math.random() * 1e6).toString(36), name: cleanTxt(name, 20) || 'My deck', cards: (cards || []).slice(0, 8) }; decks.push(d); activeDeck = d.id; syncDeck(); saveDecks(); return d; }
+  const myRoyal = () => { const e = activeEntry(); return e && Royale.ROYALS[e.royal] ? e.royal : 'sovereign'; };
+  function newDeck(name, cards, royal) { if (decks.length >= MAX_DECKS) return null; const d = { id: 'd' + Math.floor(now()).toString(36) + Math.floor(Math.random() * 1e6).toString(36), name: cleanTxt(name, 20) || 'My deck', cards: (cards || []).slice(0, 8), royal: Royale.ROYALS[royal] ? royal : 'sovereign' }; decks.push(d); activeDeck = d.id; syncDeck(); saveDecks(); return d; }
   function renameDeck(id, name) { const d = decks.find(x => x.id === id); if (d) { d.name = cleanTxt(name, 20) || d.name; saveDecks(); } }
   function deleteDeck(id) { decks = decks.filter(d => d.id !== id); if (activeDeck === id) activeDeck = 'default'; syncDeck(); saveDecks(); }
   const cleanPfp = v => { try { return typeof safePfp === 'function' ? safePfp(v) : ''; } catch (e) { return ''; } };
@@ -213,7 +219,7 @@ const RoyaleUI = (() => {
       hand.push({ b, g, n, c, k, card: null }); row.appendChild(b);
     }
     left.appendChild(row); nextEl = el('div', 'rnext'); nextEl.appendChild(el('small', '', 'NEXT')); const ng = el('span', 'g'); nextEl.appendChild(ng); nextEl.g = ng; nextEl.nm = el('span', 'nn'); nextEl.appendChild(nextEl.nm); left.appendChild(nextEl);
-    left.appendChild(el('p', 'rhint', 'Click a card, or drag it onto the board. Keys: Q W E R.'));
+    cardHint = el('p', 'rhint', ''); left.appendChild(cardHint); refreshCardHint();
     // CENTRE: the board
     wrapEl = el('div', 'rwrap'); canvas = el('canvas');
     canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove); canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointerleave', () => { hover = null; }); 
@@ -237,6 +243,7 @@ const RoyaleUI = (() => {
     depBtn = el('button', 'rbtn rdep', 'New pieces: Attack'); depBtn.addEventListener('click', () => setDeploy(sim && sim.st.deployStance && sim.st.deployStance[me] === 'hold' ? 'attack' : 'hold')); ords.appendChild(depBtn);
     refreshKeyLabels();
     right.appendChild(ords);
+    skillBox = el('div', 'rskills hidden'); skillTitle = el('div', 'rskilltitle', ''); skillBox.appendChild(skillTitle); for (let i = 0; i < 4; i++) { const b = el('button', 'rbtn skill', ''); b.addEventListener('click', () => useSkill(i + 1)); skillBtns.push(b); skillBox.appendChild(b); } right.appendChild(skillBox);
     promoRow = el('div', 'rpromo hidden'); promoRow.appendChild(el('span', '', 'Promote to:'));
     [['auto', 'Auto'], ['n', 'n'], ['b', 'b'], ['r', 'r'], ['q', 'q']].forEach(p => { const b = el('button', 'rbtn'); if (p[0] === 'auto') b.textContent = 'Auto'; else { const g = el('span', 'g'); setIcon(g, p[1]); b.appendChild(g); b.title = Royale.DEFS[p[1]].name; } b.addEventListener('click', () => sendPromoteTo(p[0])); promoRow.appendChild(b); });
     right.appendChild(promoRow);
@@ -274,7 +281,7 @@ const RoyaleUI = (() => {
 
   // ---- the little diagram of what a card does
   function pattern(code, N0) {
-    const K = Royale.CONSTANTS, tower = code === 'fortress' || code === 'bastion', N = tower ? (code === 'fortress' ? 11 : 8) : (N0 || 7), c = (N - 1) / 2, g = el('div', 'rpat'), cells = {}, icons = {};
+    const K = Royale.CONSTANTS, tower = code === 'fortress' || code === 'bastion', N = tower ? (code === 'fortress' ? 11 : 8) : (Royale.DEFS[code] && Royale.DEFS[code].fixed ? 2 * Royale.DEFS[code].range + 1 : code === '\u03bd' ? 9 : (N0 || 7)), c = (N - 1) / 2, FX = Royale.DEFS[code] && Royale.DEFS[code].fixed ? Royale.DEFS[code] : null, ORG = [0, 0], g = el('div', 'rpat'), cells = {}, icons = {};
     g.style.gridTemplateColumns = 'repeat(' + N + ', 1fr)';
     const P = tower ? null : PATTERN[code], put = (dx, dy, cls) => { const i = c + dx, j = c - dy; if (i >= 0 && i < N && j >= 0 && j < N && !(cells[j * N + i] && cls === 'at')) cells[j * N + i] = cls; };
     const at = (dx, dy, ic) => { const i = c + dx, j = c - dy; if (i >= 0 && i < N && j >= 0 && j < N) icons[j * N + i] = ic; };
@@ -282,12 +289,15 @@ const RoyaleUI = (() => {
     if (tower) {                                                           // an even board for the Bastion (8 wide), 11 wide for the Fortress; the icon covers the squares the tower covers
       fp = code === 'fortress' ? [4, 6] : [3, 4]; const R = code === 'fortress' ? K.FORTRESS_RANGE : K.TOWER_RANGE;
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const gx = Math.max(fp[0] - i, 0, i - fp[1]), gy = Math.max(fp[0] - j, 0, j - fp[1]); if (gx === 0 && gy === 0) cells[j * N + i] = 'ft'; else if (code === 'fortress' ? (gx <= K.FORTRESS_RANGE && gy <= K.FORTRESS_RANGE_Y) : Math.max(gx, gy) <= R) cells[j * N + i] = 'at'; }
+    } else if (FX) {                                                       // a building: every square it can hit, in all directions
+      for (let dy = -FX.range; dy <= FX.range; dy++) for (let dx = -FX.range; dx <= FX.range; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)); if (d >= (FX.minRange || 0) && d <= FX.range && d > 0) put(dx, dy, 'at'); }
+      at(0, 0, code);
     } else {
-      (P.mv || []).forEach(d => put(d[0], d[1], 'mv')); (P.at || []).forEach(d => put(d[0], d[1], 'at')); (P.dep || []).forEach(d => put(d[0], d[1], 'dep'));
+      (P.mv || []).forEach(d => put(d[0], d[1], 'mv')); (P.at || []).forEach(d => put(d[0], d[1], 'at')); (P.dep || []).forEach(d => put(d[0] + ORG[0], d[1] + ORG[1], 'dep'));
       if (!P.dep) at(0, 0, code);
       else if (code === 'ph' || code === 'phb') [-1, 0, 1].forEach(d => at(d, 0, code === 'ph' ? 'p' : '\u03c1'));                      // the three pawns
       else if (code === 'barr') [-1, 0, 1].forEach(d => at(d, 0, 'barr'));                 // the three barricades
-      else at(0, 0, code);                                                                  // a spell: its icon in the middle of the area
+      else at(ORG[0], ORG[1], code);                                                        // a spell: its icon in the middle of the area (the Skewer: on the square you pick)
     }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = cells[j * N + i], d = el('div', 'rg' + ((i + j) % 2 ? ' d' : '') + (k ? ' ' + k : '')); if (icons[j * N + i]) setIcon(d, icons[j * N + i]); g.appendChild(d); }
     if (tower) { const o = el('div', 'rpaticon'); o.style.left = (100 * fp[0] / N) + '%'; o.style.top = (100 * fp[0] / N) + '%'; o.style.width = (100 * (fp[1] - fp[0] + 1) / N) + '%'; o.style.height = (100 * (fp[1] - fp[0] + 1) / N) + '%'; setIcon(o, code); g.appendChild(o); g.className = 'rpat tower' + N; }
@@ -301,13 +311,13 @@ const RoyaleUI = (() => {
     if (id === 'k') return { name: 'King', tag: 'Your King', rows: [['Health', K.KING_HP + ' (his own once he is out; at home he shares the Fortress\u2019s)'], ['Damage', Royale.KING.dmg], ['Acts every', secs(Royale.KING.cd)], ['Reach', 'The 8 squares next to him'], ['Steps', 'One square per action'], ['Goes out after', secs(K.KING_DELAY)], ['Recall', secs(K.KING_RECALL) + ', not in the first ' + secs(K.KING_OUT_LOCK) + ' (unless he is below 30%)'], ['Rests for', secs(K.KING_COOLDOWN) + ' after coming home'], ['Heals at home', '1 Health per second once the Fortress has been left alone for ' + secs(K.KING_REGEN_IDLE) + ' (a game option)']], prio: PRIORITY.k, text: 'Tough and hard-hitting, but he only covers the 3x3 around him. If your Fortress falls while he is out the match goes on until he is dead; he can no longer come home or heal. If he is killed you lose at once.', pat: 'k', legend: 'Green: where he can step and hit.' };
     rows.push(['Cost', C.cost + ' Material']);
     if (C.kind === 'piece') {
-      const D = Royale.DEFS[id], ord = Royale.ORDERS[id], reach = { p: 'One step forward, hits diagonally forward', n: 'Leaps (2,1) over anything', b: 'Diagonals, up to ' + K.SLIDE_REACH + ' squares', r: 'Files and ranks, up to ' + K.SLIDE_REACH + ' squares', q: 'Any direction, up to ' + K.SLIDE_REACH + ' squares', '\u03b3': 'Leaps (3,1) over anything', '\u03c0': 'Any square within 4 (pieces only)', '\u03c5': 'Any square 2 to 6 away (towers first, then pieces)', '\u03c8': 'One step in a straight line', '\u03be': 'Leaps exactly (2,2) over anything (towers only)', '\u03bd': 'Knight jump repeated along a line, up to 2' }[id];
-      rows.push(['Health', D.hp], ['Damage', D.dmg], ['Acts every', secs(D.cd)], ['Arrives after', secs(D.delay)], ['Reach', reach], ['Orders', ord ? ord.map(cap).join(', ') : 'None (it follows its own plan)']);
+      const D = Royale.DEFS[id], ord = Royale.ORDERS[id], reach = { p: 'One step forward, hits diagonally forward', n: 'Leaps (2,1) over anything', b: 'Diagonals, up to ' + K.SLIDE_REACH + ' squares', r: 'Files and ranks, up to ' + K.SLIDE_REACH + ' squares', q: 'Any direction, up to ' + K.SLIDE_REACH + ' squares', '\u03b3': 'Leaps (3,1) over anything', '\u03c0': 'Any square within ' + Royale.DEFS['\u03c0'].range + ' (pieces only)', '\u03c5': 'Any square ' + Royale.DEFS['\u03c5'].minRange + ' to ' + Royale.DEFS['\u03c5'].range + ' away (towers first, then pieces)', '\u03c1': 'Steps diagonally forward, hits straight ahead', '\u03c8': 'One step in a straight line', '\u03be': 'Leaps exactly (2,2) over anything (towers only)', '\u03bd': 'Knight jump repeated along a line, up to 2' }[id];
+      rows.push(['Health', D.hp], ['Damage', D.dmg], D.cdMove && D.cdAtk ? ['Intervals', 'Moves every ' + secs(D.cdMove) + ', attacks every ' + secs(D.cdAtk)] : ['Acts every', secs(D.cd)], ['Arrives after', secs(D.delay)], ['Reach', reach], ['Orders', ord ? ord.map(cap).join(', ') : D.fixed ? 'None (it never moves)' : 'None (it follows its own plan)']);
       if (['b', 'r', 'q'].indexOf(id) >= 0) rows.push(['When it hits', 'Slides next to the target first']);
       if (D.fixed) rows.push(['Lasts', secs(D.life)], ['Moves', 'Never']);
-    } else if (C.kind === 'phalanx') rows.push(['Makes', '3 Pawns side by side'], ['Arrives after', secs(C.delay)]);
-    else { rows.push(['Area', id === 'skewer' ? '1 x ' + C.len + ' squares, forward along a file' : id === 'barr' ? '3 squares in a row' : (2 * C.r + 1) + 'x' + (2 * C.r + 1) + ' squares'], ['Lands after', secs(C.delay)]); if (C.freeze) rows.push(['Freezes for', secs(C.freeze)]); if (C.dmg) rows.push(['Damage', C.dmg + ' to each enemy piece, once'], ['Stays live', secs(C.linger)]); if (C.heal) rows.push(['Heals', C.heal + ' Health each']); if (C.life) rows.push(['Lasts', secs(C.life)]); }
-    return { name: C.name, tag: (C.fixed ? 'Building' : KIND[C.kind]) + ' \u00B7 ' + C.cost + ' Material', rows, prio: PRIORITY[id] || '', text: CARD_TEXT[id] || '', pat: id, legend: C.fixed ? 'It never moves. The dots are only a sketch: it shoots anything within its range, over everything.' : C.kind === 'piece' ? (id === 'p' || id === '\u03c1' ? 'Green: where it steps. Red: where it hits.' : 'Green: squares it can move to and attack.') : 'Gold: the squares it covers.' };
+    } else if (C.kind === 'phalanx') rows.push(['Makes', '3 ' + Royale.DEFS[C.piece || 'p'].name + 's side by side'], ['Arrives after', secs(C.delay)]);
+    else { rows.push(['Area', id === 'skewer' ? '1 x ' + C.len + ' squares, centred on the square you pick' : id === 'barr' ? '3 squares in a row' : (2 * C.r + 1) + 'x' + (2 * C.r + 1) + ' squares'], ['Lands after', secs(C.delay)]); if (C.freeze) rows.push(['Freezes for', secs(C.freeze)]); if (C.dmg) rows.push(['Damage', C.dmg + ' to each enemy piece, once'], ['Stays live', secs(C.linger)]); if (C.heal) rows.push(['Heals', C.heal + ' Health each']); if (C.life) rows.push(['Lasts', secs(C.life)]); }
+    return { name: C.name, tag: (C.fixed ? 'Building' : KIND[C.kind]) + ' \u00B7 ' + C.cost + ' Material', rows, prio: PRIORITY[id] || '', text: CARD_TEXT[id] || '', pat: id, legend: id === 'skewer' ? 'Gold: the strip, centred on the square you pick (the arrow): 3 squares each way along the file.' : C.fixed ? 'Red: every square it can shoot at, in all directions and over everything' + (Royale.DEFS[id].minRange ? ' (not the ones closer than ' + Royale.DEFS[id].minRange + ')' : '') + '. It never moves.' : C.kind === 'piece' ? (id === 'p' || id === '\u03c1' ? 'Green: where it steps. Red: where it hits.' : 'Green: squares it can move to and attack.') : 'Gold: the squares it covers.' };
   }
   // ---- the main menu: a few clear choices, nothing else
   function menu() {
@@ -371,6 +381,7 @@ const RoyaleUI = (() => {
   }
   let deckReturn = null, deckMode = null;
   function editDeck(back) { deckReturn = back; deckMode = mode; deckPanel(); }              // open the Deck screen from the lobby or the result panel; Done returns there
+  function pickRoyal(id) { let e = activeEntry(); if (e.locked) e = newDeck(e.name + ' copy', e.cards, id); else e.royal = id; saveDecks(); deckPanel(); }   // choosing a royal for the built-in deck gives you a copy, like editing it does
   function deckPanel(msg) {
     mode = 'menu'; boardColors(); const E = activeEntry(), wrap = el('div', 'rdeckscreen');
     const lib = el('div', 'rdecklib');                                     // your saved decks
@@ -379,7 +390,7 @@ const RoyaleUI = (() => {
     const nr = el('div', 'rdeckname');
     if (E.locked) nr.appendChild(el('span', 'rdecknamefixed', 'The Default deck is built in and cannot be changed. Duplicate it, or just edit it: you get a copy.'));
     else { const ni = el('input', 'rname'); ni.value = E.name; ni.maxLength = 20; ni.placeholder = 'Deck name'; ni.title = 'Click to rename this deck'; ni.addEventListener('change', () => { renameDeck(E.id, ni.value); deckPanel(); }); ni.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ni.blur) ni.blur(); ev.stopPropagation(); }); nr.appendChild(el('span', 'rlabel', 'Name')); nr.appendChild(ni); }
-    const dup = el('button', 'rsmall', 'Duplicate'); dup.addEventListener('click', () => { if (newDeck(E.name + ' copy', E.cards)) deckPanel(); else deckPanel('You can keep up to ' + MAX_DECKS + ' decks.'); }); nr.appendChild(dup);
+    const dup = el('button', 'rsmall', 'Duplicate'); dup.addEventListener('click', () => { if (newDeck(E.name + ' copy', E.cards, E.royal)) deckPanel(); else deckPanel('You can keep up to ' + MAX_DECKS + ' decks.'); }); nr.appendChild(dup);
     if (!E.locked) { const del = el('button', 'rsmall danger', deckDelConfirm === E.id ? 'Really delete?' : 'Delete'); del.addEventListener('click', () => { if (deckDelConfirm === E.id) { deckDelConfirm = ''; deleteDeck(E.id); } else deckDelConfirm = E.id; deckPanel(); }); nr.appendChild(del); }
     wrap.appendChild(nr);
     const top = el('div', 'rdecktop'), slots = el('div', 'rslots'); deckSlots = [];
@@ -391,6 +402,12 @@ const RoyaleUI = (() => {
     Royale.CARD_IDS.forEach(id => grid.appendChild(tile(id, false)));
     const refRow = el('div', 'rdeck rref'); ['fortress', 'bastion', 'k'].forEach(id => refRow.appendChild(tile(id, true)));
     const left = el('div', 'rdeckleft'); left.appendChild(el('h3', 'rsec', 'Cards')); left.appendChild(grid); left.appendChild(el('h3', 'rsec', 'Always in play')); left.appendChild(refRow);
+    left.appendChild(el('h3', 'rsec', 'Royal'));                          // the deck's King: a character with a passive, three abilities and an ultimate (only when the match has Royal powers on)
+    { const rr = el('div', 'rroyals'), curId = Royale.ROYALS[E.royal] ? E.royal : 'sovereign', cur = Royale.ROYALS[curId];
+      Royale.ROYAL_IDS.forEach(id => { const b = el('button', 'rdeckchip' + (id === curId ? ' on' : '')); { const ic = el('span', 'ric'); setIcon(ic, id === 'sovereign' ? 'k' : 'k:' + id); b.appendChild(ic); b.appendChild(el('span', '', Royale.ROYALS[id].name)); } b.title = Royale.ROYALS[id].passive; b.addEventListener('click', () => pickRoyal(id)); rr.appendChild(b); });
+      left.appendChild(rr); const rd = el('div', 'rroyalinfo'); { const hd = el('b', '', ''), ic = el('span', 'ric'); setIcon(ic, curId === 'sovereign' ? 'k' : 'k:' + curId); hd.appendChild(ic); hd.appendChild(el('span', '', cur.name)); rd.appendChild(hd); } rd.appendChild(el('p', '', cur.skills.length ? 'Passive \u00B7 ' + cur.passive : cur.passive));
+      cur.skills.forEach(a => rd.appendChild(el('p', '', (a.ult ? 'Ultimate' : 'Ability ' + a.slot) + ' \u00B7 ' + a.name + ' (' + (a.cd / 4) + ' s, ' + (a.where === 'out' ? 'King must be out' : 'home or out') + '): ' + a.text)));
+      rd.appendChild(el('small', '', 'Royals only have powers when the \u201CRoyal powers\u201D rule is on for the match (Play screen). With it off every royal plays as the normal King.')); left.appendChild(rd); }
     const f = cardFacts(focusCard), det = el('div', 'rdetail'), hd = el('div', 'rdethead'), hg = el('span', 'g'); setIcon(hg, focusCard); hd.appendChild(hg); const ht = el('div', ''); ht.appendChild(el('b', 'rdetname', f.name)); ht.appendChild(el('small', '', f.tag)); hd.appendChild(ht); det.appendChild(hd);
     if (Royale.CARDS[focusCard]) { const inD = deck.indexOf(focusCard) >= 0, ab = el('button', inD ? 'danger' : 'primary', inD ? 'Remove from deck' : 'Add to deck'); if (!inD && deck.length >= 8) { ab.className += ' off'; ab.title = 'Your deck is full: remove a card first'; } ab.addEventListener('click', () => toggleDeck(focusCard)); det.appendChild(ab); }
     const tbl = el('div', 'rfacts'); f.rows.forEach(r => { const row = el('div', 'rfact'); row.appendChild(el('span', 'rfl', r[0])); row.appendChild(el('span', 'rfv', String(r[1]))); tbl.appendChild(row); }); det.appendChild(tbl);
@@ -398,7 +415,7 @@ const RoyaleUI = (() => {
     const pg = el('div', 'rpatwrap'); pg.appendChild(pattern(f.pat)); pg.appendChild(el('small', '', f.legend)); det.appendChild(pg); det.appendChild(el('p', 'rdettext', f.text));
     body.appendChild(left); body.appendChild(det); wrap.appendChild(body);
     if (msg) wrap.appendChild(el('p', 'rnetmsg', msg));
-    showPanel('Deck', '', [wrap], [], { back: { label: 'Done', go: () => { if (deckReturn) { const r = deckReturn; deckReturn = null; mode = deckMode || mode; if (netRole === 'guest' && net && deck.length === 8) net.send({ type: 'ry_deck', deck: deck.slice() }); r(); } else menu(); } } });
+    showPanel('Deck', '', [wrap], [], { back: { label: 'Done', go: () => { if (deckReturn) { const r = deckReturn; deckReturn = null; mode = deckMode || mode; if (netRole === 'guest' && net && deck.length === 8) net.send({ type: 'ry_deck', deck: deck.slice(), royal: myRoyal() }); r(); } else menu(); } } });
   }
   // drag cards: rearrange inside the deck, drag one in from the list, or drag one out (drop it anywhere that is not a slot)
   const slotAt = e => { for (let i = 0; i < deckSlots.length; i++) { const r = deckSlots[i].getBoundingClientRect(); if (e.clientX >= r.left - 3 && e.clientX <= r.right + 3 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6) return i; } return -1; };
@@ -435,7 +452,8 @@ const RoyaleUI = (() => {
       P('How pieces attack', 'Pawns, knights and the Camel hit from where they stand. Bishops, rooks and queens slide next to their target and then hit it. Each piece has a Priority (see it in the Deck screen). Towers shoot the most valuable piece in range. A slash or shot line shows who is hitting whom (gold = yours, red = theirs).'),
       P('Selecting pieces', 'Click, shift-click to add, drag a box over empty squares, double-click a piece to select every piece of that type, A for all. Ctrl+1 to 5 saves a group, 1 to 5 brings it back, Escape clears.'),
       P('Orders', 'Two kinds. STANCES: Attack (roam and fight as normal) and Hold (guard the square you stand on: hit what is in reach, then walk back to it). Pawns, Bishops, Queens and Rooks can Hold; Knights and the Camel follow their own plan and take no orders. DIRECTIVES sit on top of the stance: Move (go to a square; only the King and Rooks take it) and Focus (prefer these enemies; Pawns, Bishops and Queens); a pawn also has Promote (run for the back rank, ignoring fights except a capture that moves it forward). Pieces never turn down their own priorities: Focus only chooses among the targets a piece already allows, and a pawn drops a target that is behind it.'),
-      P('Hotkeys', 'Keys can be changed in Options > Controls. Cards ' + lab('card1') + ' ' + lab('card2') + ' ' + lab('card3') + ' ' + lab('card4') + ' \u00B7 ' + lab('selectAll') + ' select all \u00B7 ' + lab('deselect') + ' deselect (also Esc, or click empty ground) \u00B7 ' + lab('guide') + ' this guide \u00B7 ' + lab('attack') + ' Attack \u00B7 ' + lab('hold') + ' Hold \u00B7 ' + lab('move') + ' Move (then click a square) \u00B7 ' + lab('focus') + ' Focus (hover an enemy and press it, or press it and click or drag a box over enemies) \u00B7 ' + lab('promote') + ' Promote (pawns) \u00B7 ' + lab('deployAttack') + ' / ' + lab('deployHold') + ': the stance new pieces start in \u00B7 ' + lab('save1') + ' saves the selection as group 1 (2 to 5 the same), ' + lab('recall1') + ' recalls it. Clicking your piece selects it; Shift+click adds or removes a piece; dragging a box selects the pieces in it (Shift+drag adds them); double-click a piece to select all of its kind; clicking empty ground deselects. While Move or Focus is armed, Shift+click keeps it armed for another order. Royal ability keys (' + lab('ability1') + ' ' + lab('ability2') + ' ' + lab('ability3') + ' ' + lab('ultimate') + ') are reserved. By default your selection clears after an order (an option).'),
+      P('Royals', 'A deck\u2019s royal is its King, as a character with a passive, three abilities and an ultimate, shown as buttons on the right (' + lab('ability1') + ' ' + lab('ability2') + ' ' + lab('ability3') + ' ' + lab('ultimate') + '). They only work when the \u201CRoyal powers\u201D rule is on for the match. Most need the King to be out of his Fortress; the Cleric\u2019s work from the Fortress too. Abilities recharge on a cooldown. For pieces, hover one and press the key, or press the key and click it (it picks the nearest within one square). Overheal: a full-Health piece or tower can gain 1 extra Health, once ever. Zugzwang freezes a King like any piece, and a frozen King cannot use abilities.'),
+      P('Hotkeys', 'Keys can be changed in Options > Controls. Cards ' + lab('card1') + ' ' + lab('card2') + ' ' + lab('card3') + ' ' + lab('card4') + ' \u00B7 ' + lab('selectAll') + ' select all \u00B7 ' + lab('deselect') + ' deselect (also Esc, or click empty ground) \u00B7 ' + lab('guide') + ' this guide \u00B7 ' + lab('attack') + ' Attack \u00B7 ' + lab('hold') + ' Hold \u00B7 ' + lab('move') + ' Move (then click a square) \u00B7 ' + lab('focus') + ' Focus (hover an enemy and press it, or press it and click or drag a box over enemies) \u00B7 ' + lab('promote') + ' Promote (pawns) \u00B7 ' + lab('deployAttack') + ' / ' + lab('deployHold') + ': the stance new pieces start in \u00B7 ' + lab('save1') + ' saves the selection as group 1 (2 to 5 the same), ' + lab('recall1') + ' recalls it. Clicking your piece selects it; Shift+click adds or removes a piece; dragging a box selects the pieces in it (Shift+drag adds them); double-click a piece to select all of its kind; clicking empty ground deselects. While Move or Focus is armed, Shift+click keeps it armed for another order. Royal ability keys: ' + lab('ability1') + ' ' + lab('ability2') + ' ' + lab('ability3') + ' ' + lab('ultimate') + '. By default your selection clears after an order (an option).'),
       P('The King', 'Send King, then click a square. He has his own Health once he is out (at home he shares the Fortress\u2019s), hits the 8 squares around him, and heals at home. After going out he cannot be recalled for ' + secs(K.KING_OUT_LOCK) + ' (unless he is below 30%). While he is out your Fortress stops shooting. If your Fortress falls while he is out, the match goes on until he is defeated. If he is killed you lose at once.'),
       P('Friends', 'Host a match, send the link, and press Start when they have joined. If someone drops, the match waits up to a minute. Spectators can use the Watch link. Chat appears on the right in friend matches. Use the Games button (top left) to go back to classic chess.')];
   }
@@ -536,19 +554,19 @@ const RoyaleUI = (() => {
     stats = newStats(); sideOf = {}; unitOf = {}; low = false; lowWarned = false; autoRecallAt = -99; prevKingLow = false; prevFortLow = false; ending = false; shakeUntil = 0; rematchAsked = false; guestWantsRematch = false; if (canvas) canvas.style.transform = ''; mode = 'play'; lastTime = now(); hidePanel(); chatWrap.style.display = net ? '' : 'none'; resize();
   }
   const kingCfg = () => (game.kingHeal === 'off' ? { KING_REGEN: 0 } : game.kingHeal === 'fast' ? { KING_REGEN: 3, KING_REGEN_IDLE: 4 } : {});
-  const matchCfg = oppFb => Object.assign({ PROMO_FALLBACK: { w: settings.fb, b: oppFb }, ORDER_COOLDOWN: game.orderCd * 4 }, kingCfg());
+  const matchCfg = oppFb => Object.assign({ PROMO_FALLBACK: { w: settings.fb, b: oppFb }, ORDER_COOLDOWN: game.orderCd * 4, POWERED_ROYALS: !!game.royalPowers }, kingCfg());
   function newSeed() { return (Math.floor(now() * 1000) % 65535) + 1; }
   function startBot() {
-    leaveNet(); const seed = newSeed(); me = 'w'; names = { w: '', b: '' }; pfps = { w: '', b: '' }; sim = Royale.create({ seed, decks: { w: deck.slice(), b: Royale.botDeck(level, seed + 2) }, cfg: matchCfg(true) }); bot = Royale.bot(level, seed + 1);
+    leaveNet(); const seed = newSeed(); me = 'w'; names = { w: '', b: '' }; pfps = { w: '', b: '' }; sim = Royale.create({ seed, decks: { w: deck.slice(), b: Royale.botDeck(level, seed + 2) }, royals: { w: myRoyal(), b: Royale.botRoyal(level, seed + 4) }, cfg: matchCfg(true) }); bot = Royale.bot(level, seed + 1);
     pauseBtn.style.display = ''; resetUi(); updateOpp(); hud(); startLoop(true);
   }
   // The viewers (guest and spectators) get no decks and no seed: with those they could work out the host's hand order. They get the settings and the names only.
-  const startMsg = resume => ({ type: 'ry_start', cfg: { PROMO_FALLBACK: sim.K.PROMO_FALLBACK, ORDER_COOLDOWN: sim.K.ORDER_COOLDOWN, KING_REGEN: sim.K.KING_REGEN, KING_REGEN_IDLE: sim.K.KING_REGEN_IDLE }, names: { w: names.w, b: names.b }, pfps: { w: pfps.w, b: pfps.b }, resume: !!resume });
+  const startMsg = resume => ({ type: 'ry_start', cfg: { PROMO_FALLBACK: sim.K.PROMO_FALLBACK, POWERED_ROYALS: !!sim.K.POWERED_ROYALS, ORDER_COOLDOWN: sim.K.ORDER_COOLDOWN, KING_REGEN: sim.K.KING_REGEN, KING_REGEN_IDLE: sim.K.KING_REGEN_IDLE }, names: { w: names.w, b: names.b }, pfps: { w: pfps.w, b: pfps.b }, resume: !!resume });
   function startHosted() {                                              // host: a friend has joined and the host pressed Start (or Rematch)
     if (!net || !net.connected || !guestHello) { toast('Your friend has left, so there is nobody to play.'); return; }
     clearGrace(); const seed = newSeed(), hello = guestHello, cfg = matchCfg(hello.fb !== false), oppDeck = validDeck(hello.deck) ? hello.deck.slice() : Royale.DEFAULT_DECK.slice();
     matchTok = typeof hello.tok === 'string' ? hello.tok.slice(0, 40) : ''; me = 'w'; spec = false; bot = null; names.w = myNameSafe();
-    sim = Royale.create({ seed, decks: { w: deck.slice(), b: oppDeck }, cfg }); pauseBtn.style.display = 'none'; resetUi(); updateOpp(); hud();
+    sim = Royale.create({ seed, decks: { w: deck.slice(), b: oppDeck }, royals: { w: myRoyal(), b: Royale.ROYALS[hello.royal] ? hello.royal : 'sovereign' }, cfg }); pauseBtn.style.display = 'none'; resetUi(); updateOpp(); hud();
     net.send(startMsg(false)); net.send({ type: 'ry_state', st: sim.view('b'), ev: [] }); net.sendSpecs(startMsg(false)); net.sendSpecs({ type: 'ry_state', st: sim.view('s'), ev: [] }); startLoop(true);
   }
   function resumeHosted(m) {                                            // the guest came back (same token) while the match was waiting for them
@@ -587,7 +605,7 @@ const RoyaleUI = (() => {
       onCmd: m => { if (!sim || mode !== 'play' || graceTimer || !m.cmd || typeof m.cmd !== 'object') return; const res = sim.command('b', cleanCmd(m.cmd)); if (net) net.send({ type: 'ry_res', rid: m.rid, ok: res.ok, reason: res.reason || '' }); },
       onReact: m => { const t = now(); if (typeof m.e !== 'string' || emotes().indexOf(m.e) < 0 || t - (hostChatAt.react || 0) < 600) return; hostChatAt.react = t; showEmote('b', m.e); net.sendAll({ type: 'ry_react', e: m.e, from: 'b' }); },
       onRematch: () => rematchWanted(),
-      onDeck: m => { if (mode === 'play' || !guestHello || !validDeck(m.deck)) return; guestHello.deck = m.deck.slice(); },   // a guest may swap decks between matches; the host takes it at the next Start / Rematch
+      onDeck: m => { if (mode === 'play' || !guestHello || !validDeck(m.deck)) return; guestHello.deck = m.deck.slice(); if (Royale.ROYALS[m.royal]) guestHello.royal = m.royal; },   // a guest may swap decks between matches; the host takes it at the next Start / Rematch
       onProfile: m => { const t = now(); if (t - (hostChatAt.prof || 0) < 800) return; hostChatAt.prof = t; names.b = cleanTxt(m.name, 24) || names.b; pfps.b = cleanPfp(m.pfp); net.sendAll({ type: 'ry_profile', side: 'b', name: names.b, pfp: pfps.b }); },
       onChat: (m, who) => { const t = now(), txt = cleanTxt(m.text, 200); if (!txt || (hostChatAt[who] && t - hostChatAt[who] < 600)) return; hostChatAt[who] = t; broadcastChat(who === 'guest' ? 'b' : 's', who === 'guest' ? (names.b || 'Guest') : 'Spectator', txt); },
       onClose: () => guestDropped(), onError: e => { netInfo = e; menu(); } }, { code: typed });
@@ -605,7 +623,7 @@ const RoyaleUI = (() => {
   function cleanCmd(c) {                                                // never trust a command from the network: whitelist the fields
     const o = { type: String(c.type) }; ['slot', 'x', 'y'].forEach(k => { if (typeof c[k] === 'number' && isFinite(c[k])) o[k] = c[k]; });
     if (typeof c.order === 'string') o.order = c.order.slice(0, 12); if (typeof c.piece === 'string') o.piece = c.piece.slice(0, 8); if (Array.isArray(c.ids)) o.ids = c.ids.filter(n => typeof n === 'number').slice(0, 200);
-    if (typeof c.stance === 'string') o.stance = c.stance.slice(0, 8); if (Array.isArray(c.targets)) o.targets = c.targets.filter(n => typeof n === 'number' || (typeof n === 'string' && n.length <= 8)).slice(0, 60); return o;
+    if (typeof c.stance === 'string') o.stance = c.stance.slice(0, 8); if (typeof c.target === 'number' || (typeof c.target === 'string' && c.target.length <= 8)) o.target = c.target; if (Array.isArray(c.targets)) o.targets = c.targets.filter(n => typeof n === 'number' || (typeof n === 'string' && n.length <= 8)).slice(0, 60); return o;
   }
   // ---- guest and spectator side
   function joinRoom(rawCode, asSpec) {
@@ -614,7 +632,7 @@ const RoyaleUI = (() => {
   }
   function connect() {
     net = RoyaleNet.join(lastRoom.code, {
-      onOpen: () => { if (net) net.send({ type: 'ry_hello', deck: deck.slice(), fb: settings.fb, name: myNameSafe(), pfp: myPfp(), tok: myTok(), spec: lastRoom.spec }); },
+      onOpen: () => { if (net) net.send({ type: 'ry_hello', deck: deck.slice(), royal: myRoyal(), fb: settings.fb, name: myNameSafe(), pfp: myPfp(), tok: myTok(), spec: lastRoom.spec }); },
       onMsg: onNetMsg, onClose: () => connLost(),
       onError: e => { if (reconnecting) { scheduleRecon(e); return; } leaveNet(); netInfo = e; me = 'w'; menu(); } });
   }
@@ -634,7 +652,7 @@ const RoyaleUI = (() => {
       reconnecting = false; names = { w: cleanTxt(m.names && m.names.w, 24), b: cleanTxt(m.names && m.names.b, 24) }; pfps = { w: cleanPfp(m.pfps && m.pfps.w), b: cleanPfp(m.pfps && m.pfps.b) };
       if (m.resume && sim && mode === 'play') { hidePanel(); updateOpp(); toast('Reconnected.'); return; }
       me = netRole === 'spec' ? 'w' : 'b'; spec = netRole === 'spec'; bot = null;
-      sim = Royale.create({ decks: { w: Royale.DEFAULT_DECK, b: Royale.DEFAULT_DECK }, shuffle: false, cfg: { PROMO_FALLBACK: m.cfg ? m.cfg.PROMO_FALLBACK : true, ORDER_COOLDOWN: Number(m.cfg && m.cfg.ORDER_COOLDOWN) || 0 } });
+      sim = Royale.create({ decks: { w: Royale.DEFAULT_DECK, b: Royale.DEFAULT_DECK }, shuffle: false, cfg: { PROMO_FALLBACK: m.cfg ? m.cfg.PROMO_FALLBACK : true, POWERED_ROYALS: !!(m.cfg && m.cfg.POWERED_ROYALS), ORDER_COOLDOWN: Number(m.cfg && m.cfg.ORDER_COOLDOWN) || 0 } });
       pauseBtn.style.display = 'none'; resetUi(); updateOpp(); hud(); startLoop(false);
     } else if (m.type === 'ry_state' && sim && mode === 'play' && m.st && typeof m.st === 'object') {
       before = {}; const pos = {}; sim.st.units.forEach(u => { before[u.id] = [u.x, u.y]; pos[u.id] = [u.x, u.y]; });
@@ -700,6 +718,10 @@ const RoyaleUI = (() => {
         }
         if (settings.nums && T && dmg) push({ k: 'num', x: T[0], y: T[1], text: '-' + dmg, mine: tgtSide === me });
       }
+      if (e.e === 'skill' && fl) { const cs = sim.st, kk = cs.units.find(u => u.king && u.side === e.side), at2 = e.x != null ? [e.x, e.y] : kk ? [kk.x, kk.y] : null, tg = e.target != null ? at(e.target) || null : null, col = { leap: '255,120,60', rally: '255,215,0', shield: '120,200,255', laststand: '255,60,60', mend: '120,255,140', bless: '255,235,120', ward: '150,190,255', pulse: '255,255,160', bolt: '190,140,255', blink: '190,140,255', freeze: '120,210,255', meteor: '255,120,40', barrline: '150,100,50', repair: '120,255,140', taunt: '255,90,90', citadel: '120,200,255' }[e.skill] || '255,255,255';
+        const pt = tg || at2; if (pt) { push({ k: 'ring', x: pt[0], y: pt[1], col }); if (e.skill === 'pulse' || e.skill === 'rally' || e.skill === 'laststand' || e.skill === 'taunt' || e.skill === 'citadel') push({ k: 'ring', x: pt[0], y: pt[1], col, small: true }); } }
+      if (e.e === 'meteor' && fl) { push({ k: 'ring', x: e.x, y: e.y, col: '255,120,40' }); push({ k: 'ring', x: e.x, y: e.y, col: '255,220,120', small: true }); }
+      if (e.e === 'ward' && fl) { const T = at(e.id); if (T) push({ k: 'ring', x: T[0], y: T[1], col: '150,190,255' }); }
       if (e.e === 'heal' && fl) { const T = at(e.id); if (T) { push({ k: 'ring', x: T[0], y: T[1], col: '120,255,140' }); if (settings.nums) push({ k: 'num', x: T[0], y: T[1], text: '+' + e.amount, mine: true }); } }
       if (e.e === 'spell' && fl) { push({ k: 'spell', x: e.x, y: e.y, spell: e.card }); if (e.card === 'zug') push({ k: 'freeze', x: e.x, y: e.y }); }
     });
@@ -822,7 +844,9 @@ const RoyaleUI = (() => {
     hud();
   }
   function sendOrder(o) { if (mode !== 'play' || paused) return; if (fail(submit({ type: 'order', ids: selIds(), order: o }))) afterOrder(); hud(); }
-  function refreshKeyLabels() {                                          // button texts and tooltips always show the current keys
+  function refreshCardHint() { if (cardHint) cardHint.textContent = 'Click a card, or drag it onto the board. Keys: ' + lab('card1') + ' ' + lab('card2') + ' ' + lab('card3') + ' ' + lab('card4') + '.'; }
+  function refreshKeyLabels() {
+    refreshCardHint();                                          // button texts and tooltips always show the current keys
     if (!ordBtns.attack) return; const L = lab;
     ordBtns.attack.textContent = 'Attack \u00B7 ' + L('attack'); ordBtns.attack.title = 'Roam and fight as normal (' + L('attack') + '). ' + L('deployAttack') + ': new pieces start in Attack';
     ordBtns.hold.textContent = 'Hold \u00B7 ' + L('hold'); ordBtns.hold.title = 'Guard the square you stand on: hit what is in reach, then walk back to it (' + L('hold') + '). ' + L('deployHold') + ': new pieces start in Hold';
@@ -844,6 +868,40 @@ const RoyaleUI = (() => {
     if (k === 'Escape') { rebinding = null; if (rebindRedraw) rebindRedraw(); return; }
     if (MODKEYS.indexOf(k) >= 0) return;                                 // wait for the real key
     setBinding(rebinding, k === 'Backspace' || k === 'Delete' ? '' : bindingOfEvent(e)); rebinding = null; if (rebindRedraw) rebindRedraw();
+  }
+  // ---- royal abilities: Q W E R. Targeted ones are armed (click a square / a piece); with a piece-targeted ability you can also hover the piece and press the key.
+  const SKILL_ACTIONS = ['ability1', 'ability2', 'ability3', 'ultimate'];
+  const myRoyalDef = () => (sim && sim.K.POWERED_ROYALS && sim.st.royal ? Royale.ROYALS[sim.st.royal[me]] : null);
+  function casterOf(st) { const k = st.units.find(u => u.king && u.side === me); if (k) return { x: k.x, y: k.y, out: true }; const F = st.towers.find(t => t.kind === 'fortress' && t.side === me && t.hp > 0); return F ? { x: F.x0 + (F.w - 1) / 2, y: F.y0 + (F.h - 1) / 2, out: false } : null; }
+  function enemyPick(x, y) { const f = foePick(x, y); return f && !f.tower ? f : null; }
+  function friendPick(x, y, towersOnly, noTowers) {
+    if (!sim) return null;
+    if (towersOnly) { const w = sim.st.towers.filter(v => v.side === me && v.hp > 0).map(v => ({ v, g: Math.max(Math.max(v.x0 - x, 0, x - (v.x0 + v.w - 1)), Math.max(v.y0 - y, 0, y - (v.y0 + v.h - 1))) })).filter(o => o.g <= 1).sort((a, b) => a.g - b.g)[0]; return w ? { id: w.v.id, x, y, tower: true } : null; }   // towers are big: the cursor may be one square off
+    const us = sim.st.units.filter(v => v.side === me && !v.dead), exact = us.find(v => v.x === x && v.y === y); if (exact) return { id: exact.id, x: exact.x, y: exact.y };
+    const near = us.filter(v => Math.max(Math.abs(v.x - x), Math.abs(v.y - y)) <= 1).sort((a, b) => (Math.abs(a.x - x) + Math.abs(a.y - y)) - (Math.abs(b.x - x) + Math.abs(b.y - y)) || a.id - b.id)[0]; if (near) return { id: near.id, x: near.x, y: near.y };
+    const w = noTowers ? null : sim.st.towers.find(v => v.side === me && v.hp > 0 && x >= v.x0 && x < v.x0 + v.w && y >= v.y0 && y < v.y0 + v.h); return w ? { id: w.id, x, y, tower: true } : null;
+  }
+  function skillBlock(ab) {                                              // why an ability cannot be used right now ('' = fine)
+    const st = sim.st, left = Math.max(0, ((st.skillReady && st.skillReady[me][ab.slot - 1]) || 0) - st.tick), k = st.units.find(u => u.king && u.side === me);
+    if (left > 0) return 'Recharging (' + Math.ceil(left / 4) + ' s)'; if (ab.where === 'out' && !k) return 'The King must be out of his Fortress'; if (k && (k.frozenUntil || 0) > st.tick) return 'The King is frozen'; return '';
+  }
+  function sendSkill(cmd, keep) { const r = submit(cmd); if (!r.ok) toast(cap(r.reason), false, 1600); else { toast(''); if (!keep) arm = null; } hud(); return r.ok; }
+  function useSkill(slot) {
+    if (mode !== 'play' || paused || spec) return; const R = myRoyalDef(), ab = R && R.skills.find(a => a.slot === slot); if (!ab) return;
+    if (arm === 'skill' && armSlot === slot) { arm = null; toast(''); hud(); return; }
+    { const why = skillBlock(ab); if (why) { toast(why, false, 1600); return; } }
+    if (ab.target === 'none') { sendSkill({ type: 'skill', slot }); return; }
+    if (ab.target === 'pieceOpt') {                                      // a friendly piece if you point at one; otherwise the King, when he is out
+      const f = hover ? friendPick(hover.x, hover.y, false, true) : null; if (f) { sendSkill({ type: 'skill', slot, target: f.id }); return; }
+      if (sim.st.units.find(u => u.king && u.side === me)) { sendSkill({ type: 'skill', slot }); return; }
+    }
+    if ((ab.target === 'enemy' || ab.target === 'friend') && hover) { const f = ab.target === 'enemy' ? enemyPick(hover.x, hover.y) : friendPick(hover.x, hover.y, ab.towersOnly); if (f) { sendSkill({ type: 'skill', slot, target: f.id }); return; } }
+    arm = 'skill'; armSlot = slot; sel = -1; kingMode = false; toast(ab.target === 'square' ? 'Click a square' : ab.target === 'enemy' ? 'Click an enemy piece (or hover one and press the key)' : 'Click a friendly piece or tower (or hover one and press the key)', false, 2200); hud();
+  }
+  function skillClick(x, y, keep) {
+    const R = myRoyalDef(), ab = R && R.skills.find(a => a.slot === armSlot); if (!ab) { arm = null; hud(); return; }
+    if (ab.target === 'square') { sendSkill({ type: 'skill', slot: armSlot, x, y }, keep); return; }
+    const f = ab.target === 'enemy' ? enemyPick(x, y) : friendPick(x, y, ab.towersOnly, ab.target === 'pieceOpt'); if (!f) { toast('Nothing there', false, 1200); return; } sendSkill({ type: 'skill', slot: armSlot, target: f.id }, keep);
   }
   function sendPromoteTo(p) { if (mode !== 'play' || paused) return; fail(submit({ type: 'promoteTo', ids: selIds(), piece: p })); hud(); }
   // Move / Focus / deploy stance. Move and Focus are "armed" modes: press the key (or button), then click the board. Shift keeps the mode armed.
@@ -900,7 +958,8 @@ const RoyaleUI = (() => {
     else if (act === 'move') armMode('move');
     else if (act === 'focus') focusFromHover();
     else if (act === 'guide') { if (drawerOn) closeDrawer(); else openGuide(); }
-    else used = false;                                                   // the royal ability keys do nothing yet
+    else if (act === 'ability1' || act === 'ability2' || act === 'ability3' || act === 'ultimate') { if (myRoyalDef()) useSkill(SKILL_ACTIONS.indexOf(act) + 1); else used = false; }   // only when your royal has powers in this match
+    else used = false;
     if (used) { if (e.preventDefault && /^(save|recall)/.test(act)) e.preventDefault(); e.stopPropagation(); }
   }
   function cellAt(e) {                                                  // screen position -> board square (your side is at the bottom)
@@ -913,6 +972,7 @@ const RoyaleUI = (() => {
     if (canvas.setPointerCapture && e.pointerId != null) { try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not fatal */ } }
     if (sel >= 0) { if (fail(submit({ type: 'deploy', slot: sel, x: c.x, y: c.y }))) sel = -1; hud(); return; }
     if (kingMode) { if (fail(submit({ type: 'kingOut', x: c.x, y: c.y }))) { kingMode = false; toast(''); } hud(); return; }
+    if (arm === 'skill') { skillClick(c.x, c.y, !!e.shiftKey); return; }
     if (arm === 'move') { sendMove(c.x, c.y, !!e.shiftKey); return; }
     if (arm === 'focus') { drag = { x0: c.x, y0: c.y, x1: c.x, y1: c.y, shift: !!e.shiftKey, focus: true }; return; }
     drag = { x0: c.x, y0: c.y, x1: c.x, y1: c.y, shift: !!e.shiftKey };
@@ -952,6 +1012,10 @@ const RoyaleUI = (() => {
     selInfo.textContent = us.length ? 'Selected: ' + Object.keys(counts).map(n => counts[n] + ' ' + n).join(', ') : 'Nothing selected (drag a box, click, or Select all)';
     ['attack', 'hold', 'promote'].forEach(o => { const ok = us.some(u => Royale.ORDERS[u.t] && Royale.ORDERS[u.t].indexOf(o) >= 0); ordBtns[o].className = 'rbtn' + (ok ? '' : ' off') + (o === 'promote' && !us.some(u => Royale.isPawnT(u.t)) ? ' hidden' : '') + ((o === 'promote' ? us.some(u => u.dir === 'promote') : us.some(u => (u.stance || 'attack') === o && !u.king)) && ok ? ' on' : ''); });
     mvBtn.className = 'rbtn' + (us.some(u => u.king || Royale.MOVE_TYPES.indexOf(u.t) >= 0) ? '' : ' off') + (arm === 'move' ? ' on' : ''); fcBtn.className = 'rbtn' + (us.some(u => Royale.FOCUS_TYPES.indexOf(u.t) >= 0) ? '' : ' off') + (arm === 'focus' ? ' on' : '');
+    { const R = sim && s.powered && s.royal ? Royale.ROYALS[s.royal[me]] : null, show = !!(R && R.skills.length && !spec); skillBox.className = 'rskills' + (show ? '' : ' hidden'); if (show) { skillTitle.innerHTML = ''; const ic = el('span', 'ric'); setIcon(ic, 'k:' + s.royal[me]); skillTitle.appendChild(ic); skillTitle.appendChild(el('span', '', R.name)); skillTitle.title = 'Passive: ' + R.passive; }
+      if (show) { const kOut = !!s.units.find(u => u.king && u.side === me), kf = s.units.find(u => u.king && u.side === me); R.skills.forEach((a, i) => { const b = skillBtns[i], left = Math.max(0, ((s.skillReady && s.skillReady[me][a.slot - 1]) || 0) - s.tick), blocked = (a.where === 'out' && !kOut) || (kf && (kf.frozenUntil || 0) > s.tick);
+        b.textContent = a.name + ' \u00B7 ' + lab(SKILL_ACTIONS[i]) + (left ? '  ' + Math.ceil(left / 4) + 's' : ''); b.title = a.text + ' (' + (a.where === 'out' ? 'the King must be out' : 'from the Fortress or out') + '; ' + (a.cd / 4) + ' s cooldown)';
+        b.className = 'rbtn skill' + (a.ult ? ' ult' : '') + (left || blocked ? ' off' : '') + (arm === 'skill' && armSlot === a.slot ? ' on' : ''); }); } }
     desBtn.className = 'rbtn' + (us.length || arm ? '' : ' off'); depBtn.textContent = 'New pieces: ' + cap((s.deployStance && s.deployStance[me]) || 'attack'); depBtn.className = 'rbtn rdep' + (s.deployStance && s.deployStance[me] === 'hold' ? ' on' : '');
     promoRow.className = 'rpromo' + (us.some(u => Royale.isPawnT(u.t)) ? '' : ' hidden');
     const kg = s.king[me], myF = s.towers.find(t => t.side === me && t.kind === 'fortress'), kUnit = s.units.find(u => u.king && u.side === me), locked = kg.out && kUnit && s.tick < kg.lock && kUnit.hp > K.KING_LOW * kUnit.maxhp;
@@ -989,8 +1053,9 @@ const RoyaleUI = (() => {
     const card = sel >= 0 ? s.hands[me].hand[sel] : null, info = card ? Royale.CARDS[card] : null, playing = mode === 'play';
     const text = (str, x, y, size, fill, stroke, align) => { ctx.font = 'bold ' + Math.floor(size) + 'px sans-serif'; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; if (stroke) { ctx.lineWidth = Math.max(2, size / 4); ctx.strokeStyle = stroke; ctx.lineJoin = 'round'; ctx.strokeText(str, x, y); } ctx.fillStyle = fill; ctx.fillText(str, x, y); };
     const iconDraw = (code, col, cx, cy, sz) => { const img = iconImage(code, col); if (!img) return false; try { ctx.drawImage(img, cx - sz / 2, cy - sz / 2, sz, sz); return true; } catch (e) { return false; } };
-    const edgeOf = (side, king) => (king ? '#ffd24a' : side === 'w' ? DARK : LIGHT);
+    const edgeOf = (side, king) => (side === 'w' ? DARK : LIGHT);   // Kings no longer get a gold outline: a royal is told apart by its icon
     const outlined = (code, col, edge, cx, cy, sz) => { let ok = false; [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5], [-1.1, -1.1], [1.1, 1.1], [-1.1, 1.1], [1.1, -1.1]].forEach(o => { ok = iconDraw(code, edge, cx + o[0], cy + o[1], sz) || ok; }); return iconDraw(code, col, cx, cy, sz) || ok; };
+    const kingCode = side => (sim.K.POWERED_ROYALS && s.royal && s.royal[side] && s.royal[side] !== 'sovereign' ? 'k:' + s.royal[side] : 'k');   // a royal with powers wears its own icon
     const badge = (cx, cy, r, code, side, king) => {                       // just the icon, no circle: the side's colour with an outline (gold for the King)
       const col = side === 'w' ? LIGHT : DARK, edge = edgeOf(side, king), sz = r * 2.4;
       if (!outlined(code, col, edge, cx, cy, sz)) { ctx.font = Math.floor(r * 1.9) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeStyle = edge; ctx.strokeText(GLYPH[code] || '?', cx, cy + 1); ctx.fillStyle = col; ctx.fillText(GLYPH[code] || '?', cx, cy + 1); }
@@ -1003,7 +1068,7 @@ const RoyaleUI = (() => {
     };
     // a black-and-white health bar: black trough, white border, white fill, one notch per Health point when there are few
     const hpBar = (x, y, w, h, hp, max) => {
-      ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#fff'; ctx.fillRect(x + 1, y + 1, Math.max(0, (w - 2) * hp / max), h - 2);
+      ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#fff'; ctx.fillRect(x + 1, y + 1, Math.max(0, (w - 2) * Math.min(1, hp / max)), h - 2); if (hp > max) { ctx.fillStyle = '#ffd24a'; ctx.fillRect(x + w - 7, y + 1, 6, h - 2); }   // the extra point an overheal gives
       if (max > 1 && max <= 24 && (w - 2) / max >= 3) { ctx.fillStyle = '#000'; for (let i = 1; i < max; i++) ctx.fillRect(x + 1 + (w - 2) * i / max - 0.5, y + 1, 1, h - 2); }
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     };
@@ -1053,7 +1118,7 @@ const RoyaleUI = (() => {
       const ht = hitAt[u.id] && t - hitAt[u.id] < 280 ? 1 - (t - hitAt[u.id]) / 280 : 0; if (ht) cx += Math.sin(t / 18) * cell * 0.05 * ht;
       const pk = deployAt[u.id] && t - deployAt[u.id] < 280 ? (t - deployAt[u.id]) / 280 : 1, sc = pk < 1 ? 1 + 2.70158 * Math.pow(pk - 1, 3) + 1.70158 * Math.pow(pk - 1, 2) : 1;      // a little pop when it is placed
       ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
-      badge(cx, cy, r, u.t, u.side, u.king);
+      badge(cx, cy, r, u.king ? kingCode(u.side) : u.t, u.side, u.king);
       if ((u.hasteUntil || 0) > s.tick) { ctx.save(); ctx.strokeStyle = 'rgba(110,235,120,.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, cell * 0.47, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }   // hasted: a green ring
       if ((u.frozenUntil || 0) > s.tick) { const iw = cell * 0.92; ctx.fillStyle = 'rgba(150,215,255,.42)'; ctx.strokeStyle = 'rgba(230,248,255,.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.rect(cx - iw / 2, cy - iw / 2, iw, iw); ctx.fill(); ctx.stroke();      // frozen: an ice block
         ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - iw * 0.32, cy - iw * 0.4); ctx.lineTo(cx - iw * 0.4, cy - iw * 0.1); ctx.moveTo(cx + iw * 0.1, cy - iw * 0.44); ctx.lineTo(cx + iw * 0.38, cy - iw * 0.2); ctx.moveTo(cx - iw * 0.1, cy + iw * 0.42); ctx.lineTo(cx + iw * 0.3, cy + iw * 0.18); ctx.stroke(); text('\u2744', cx + iw * 0.34, cy - iw * 0.36, cell * 0.3, '#e8f8ff', '#2a6a9a'); }
@@ -1086,6 +1151,23 @@ const RoyaleUI = (() => {
         if (isSel && u.stance === 'hold' && u.post && (u.post.x !== u.x || u.post.y !== u.y)) { ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; if (ctx.setLineDash) ctx.setLineDash([3, 3]); ctx.strokeRect(X(u.post.x) + 4, Y(u.post.y) + 4, cell - 8, cell - 8); ctx.restore(); }
       });
       targeted.forEach(id => { const v = s.units.find(w => w.id === id); if (v) cross(CX(v.x), CY(v.y), cell * 0.5, 'rgba(255,60,60,.95)', 2); else { const w = s.towers.find(q => q.id === id); if (w) { ctx.strokeStyle = 'rgba(255,60,60,.95)'; ctx.lineWidth = 3; ctx.strokeRect(RX(w.x0, w.w) + 2, RY(w.y0, w.h) + 2, cell * w.w - 4, cell * w.h - 4); } } });
+      s.units.forEach(u => {                                              // royal effects on pieces
+        if (u.taunt) { ctx.save(); ctx.fillStyle = 'rgba(255,60,60,.95)'; ctx.font = 'bold ' + Math.round(cell * 0.42) + 'px sans-serif'; ctx.fillText('!', X(u.x) + cell * 0.72, Y(u.y) + cell * 0.34); ctx.restore(); }   // taunted: it must go for the King
+        if (u.ward) { ctx.save(); ctx.strokeStyle = 'rgba(150,190,255,.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(CX(u.x), CY(u.y), cell * 0.52, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+        if (u.fx) { if (u.fx.shield > s.tick) { ctx.save(); ctx.strokeStyle = 'rgba(120,200,255,.95)'; ctx.lineWidth = 3; ctx.strokeRect(X(u.x) + 2, Y(u.y) + 2, cell - 4, cell - 4); ctx.restore(); }
+          if (u.fx.last > s.tick) { ctx.save(); ctx.strokeStyle = 'rgba(255,60,60,.95)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(CX(u.x), CY(u.y), cell * 0.58, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+          if (u.fx.blood) { ctx.save(); ctx.fillStyle = 'rgba(255,90,60,.95)'; ctx.font = 'bold ' + Math.round(cell * 0.3) + 'px sans-serif'; ctx.fillText('+' + u.fx.blood, X(u.x) + cell * 0.05, Y(u.y) + cell * 0.3); ctx.restore(); } }
+      });
+      s.towers.forEach(w => { if (s.citadel && s.citadel[w.side] > s.tick) { ctx.save(); ctx.strokeStyle = 'rgba(120,200,255,.9)'; ctx.lineWidth = 4; ctx.strokeRect(RX(w.x0, w.w) + 1, RY(w.y0, w.h) + 1, cell * w.w - 2, cell * w.h - 2); ctx.restore(); } if (w.ward) { ctx.save(); ctx.strokeStyle = 'rgba(150,190,255,.95)'; ctx.lineWidth = 3; ctx.strokeRect(RX(w.x0, w.w) + 2, RY(w.y0, w.h) + 2, cell * w.w - 4, cell * w.h - 4); ctx.restore(); } });
+      (s.meteors || []).forEach(m => { const a = 0.25 + 0.35 * (1 - Math.max(0, m.at - s.tick) / 6); ctx.fillStyle = 'rgba(255,100,40,' + a + ')'; ctx.fillRect(X(m.x - 1 < 0 ? 0 : m.x - 1) + 2, Y(m.y + 1) + 2, cell * 3 - 4, cell * 3 - 4); });   // a falling Meteor: its 3x3, getting redder
+      if (playing && !spec && hover && arm === 'skill') {
+        const R = myRoyalDef(), ab = R && R.skills.find(a => a.slot === armSlot), c = casterOf(s);
+        if (ab && c) {
+          if (ab.range) { ctx.fillStyle = 'rgba(255,200,0,.16)'; for (let dx = -ab.range; dx <= ab.range; dx++) for (let dy = -ab.range; dy <= ab.range; dy++) { const x = c.x + dx, y = c.y + dy; if (x >= 0 && x < K.W && y >= 0 && y < K.H) ctx.fillRect(X(x) + 1, Y(y) + 1, cell - 2, cell - 2); } }
+          if (ab.target === 'square') { const area = ab.id === 'freeze' || ab.id === 'meteor'; ctx.strokeStyle = 'rgba(255,215,0,.95)'; ctx.lineWidth = 3; if (ab.id === 'barrline') ctx.strokeRect(X(Math.max(0, hover.x - 1)) + 2, Y(hover.y) + 2, cell * 3 - 4, cell - 4); else if (area) ctx.strokeRect(X(Math.max(0, hover.x - 1)) + 2, Y(hover.y + 1) + 2, cell * 3 - 4, cell * 3 - 4); else ctx.strokeRect(X(hover.x) + 2, Y(hover.y) + 2, cell - 4, cell - 4); }
+          else { const f = ab.target === 'enemy' ? enemyPick(hover.x, hover.y) : friendPick(hover.x, hover.y, ab.towersOnly, ab.target === 'pieceOpt'); if (f) cross(CX(f.x), CY(f.y), cell * 0.5, ab.target === 'enemy' ? 'rgba(255,140,40,.98)' : 'rgba(120,255,140,.98)', 3); }
+        }
+      }
       if (playing && !spec && hover && sel < 0 && !kingMode && selIds().length) {
         if (arm === 'move') { picked.forEach(id => { const u = s.units.find(v => v.id === id); if (u) arrow(CX(u.x), CY(u.y), CX(hover.x), CY(hover.y), 'rgba(255,255,255,.75)', 2, true); }); ctx.strokeStyle = 'rgba(255,215,0,.95)'; ctx.lineWidth = 3; ctx.strokeRect(X(hover.x) + 2, Y(hover.y) + 2, cell - 4, cell - 4); }
         else if (arm === 'focus' || us_canFocus()) {
@@ -1095,7 +1177,7 @@ const RoyaleUI = (() => {
       }
     }
     // ---- spell areas, and the placement preview (a see-through copy of what you are about to put down)
-    const stripOf = (side, y) => { const n = Royale.SPELLS.skewer.len; return side === 'w' ? [y, Math.min(K.H - 1, y + n - 1)] : [Math.max(0, y - n + 1), y]; };
+    const stripOf = (side, y) => { const h = (Royale.SPELLS.skewer.len - 1) / 2; return [Math.max(0, y - h), Math.min(K.H - 1, y + h)]; };
     const strip = (x, side, y, col, lw) => { const r = stripOf(side, y), n = r[1] - r[0] + 1; ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.strokeRect(RX(x, 1) + 2, RY(r[0], n) + 2, cell - 4, cell * n - 4); };
     const area = (cx, cy, rr, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; if (rr == null) ctx.strokeRect(RX(cx - 1, 3) + 2, RY(cy, 1) + 2, cell * 3 - 4, cell - 4); else ctx.strokeRect(RX(cx - rr, 2 * rr + 1) + 2, RY(cy - rr, 2 * rr + 1) + 2, cell * (2 * rr + 1) - 4, cell * (2 * rr + 1) - 4); };
     s.spells.forEach(p => { const sp = Royale.SPELLS[p.card]; if (p.card === 'skewer') strip(p.x, p.side, p.y, 'rgba(' + SPELL_COL.skewer + ',.95)', 3); else area(p.x, p.y, p.card === 'barr' ? null : sp.r, 'rgba(' + SPELL_COL[p.card] + ',.95)', 3); spellIcon(p.card, p.x, p.y, 0.6 + 0.3 * Math.sin(t / 90)); });
@@ -1104,8 +1186,9 @@ const RoyaleUI = (() => {
       else if (info && info.kind === 'spell') { area(hover.x, hover.y, card === 'barr' ? null : info.r, 'rgba(' + SPELL_COL[card] + ',.9)', 2); if (!dragging) spellIcon(card, hover.x, hover.y); }
       else if (info || kingMode) {
         const ok = kingMode ? !sim.can(me, { type: 'kingOut', x: hover.x, y: hover.y }) : !sim.can(me, { type: 'deploy', slot: sel, x: hover.x, y: hover.y }), waiting = ok && !kingMode && !!sim.check(me, sel, hover.x, hover.y), col = ok ? (waiting ? 'rgba(255,160,50,.95)' : 'rgba(90,255,90,.95)') : 'rgba(255,80,80,.95)';
+        if (!kingMode && info.kind === 'piece' && Royale.DEFS[card] && Royale.DEFS[card].fixed) { const FD = Royale.DEFS[card]; ctx.fillStyle = 'rgba(255,80,60,.13)'; for (let dy = -FD.range; dy <= FD.range; dy++) for (let dx = -FD.range; dx <= FD.range; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)), x = hover.x + dx, y = hover.y + dy; if (d >= (FD.minRange || 0) && d <= FD.range && d > 0 && x >= 0 && x < K.W && y >= 0 && y < K.H) ctx.fillRect(X(x) + 1, Y(y) + 1, cell - 2, cell - 2); } }   // its range, so you can see what it will cover
         const spots = []; if (!kingMode && info.kind === 'phalanx') { const c0 = sim.phalanxX(me, hover.x, hover.y) ?? sim.phalanxX(me, hover.x, hover.y, true), cc = c0 == null ? hover.x : c0; [-1, 0, 1].forEach(d => spots.push([cc + d, hover.y])); } else spots.push([hover.x, hover.y]);
-        spots.forEach(p => { if (!dragging) { ctx.globalAlpha = 0.6; badge(CX(p[0]), CY(p[1]), cell * 0.42, kingMode ? 'k' : (info.kind === 'phalanx' ? (info.piece || 'p') : card), me, kingMode); ctx.globalAlpha = 1; } ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.strokeRect(X(p[0]) + 2, Y(p[1]) + 2, cell - 4, cell - 4); if (!ok) { ctx.beginPath(); ctx.moveTo(X(p[0]) + cell * 0.25, Y(p[1]) + cell * 0.25); ctx.lineTo(X(p[0]) + cell * 0.75, Y(p[1]) + cell * 0.75); ctx.moveTo(X(p[0]) + cell * 0.75, Y(p[1]) + cell * 0.25); ctx.lineTo(X(p[0]) + cell * 0.25, Y(p[1]) + cell * 0.75); ctx.stroke(); } });
+        spots.forEach(p => { if (!dragging) { ctx.globalAlpha = 0.6; badge(CX(p[0]), CY(p[1]), cell * 0.42, kingMode ? kingCode(me) : (info.kind === 'phalanx' ? (info.piece || 'p') : card), me, kingMode); ctx.globalAlpha = 1; } ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.strokeRect(X(p[0]) + 2, Y(p[1]) + 2, cell - 4, cell - 4); if (!ok) { ctx.beginPath(); ctx.moveTo(X(p[0]) + cell * 0.25, Y(p[1]) + cell * 0.25); ctx.lineTo(X(p[0]) + cell * 0.75, Y(p[1]) + cell * 0.75); ctx.moveTo(X(p[0]) + cell * 0.75, Y(p[1]) + cell * 0.25); ctx.lineTo(X(p[0]) + cell * 0.25, Y(p[1]) + cell * 0.75); ctx.stroke(); } });
       }
     }
     (s.premoves || []).forEach(p => {                                       // your placements waiting for a free square: orange, with a countdown ring (like a premove in chess)
@@ -1153,5 +1236,5 @@ const RoyaleUI = (() => {
   if (typeof document !== 'undefined' && typeof location !== 'undefined' && document.readyState) setTimeout(autoJoin, 0);
   return { open, close, quit, _: { get sim() { return sim; }, get mode() { return mode; }, get msg() { return msgEl.textContent; }, get panelOpen() { return panel.className.indexOf('hidden') < 0; }, get rootOpen() { return visible; }, get cell() { return cell; }, get me() { return me; }, get netRole() { return netRole; }, get canvas() { return canvas; }, get panelEl() { return panel; }, get overlayEl() { return overlay; }, get overlayOn() { return overlayOn; }, get paused() { return paused; }, get ghost() { return dragGhost; }, get hand() { return hand; },
     get picked() { return Array.from(picked); }, get deck() { return deck.slice(); }, get kingMode() { return kingMode; }, get sel() { return sel; }, get selText() { return selInfo.textContent; }, get kingText() { return kingBtn.textContent; }, get info() { return infoEl.textContent; }, get settings() { return settings; }, get lowFlag() { return low; }, get stats() { return stats; }, get names() { return names; }, get chat() { return chat.slice(); }, get specN() { return specN; }, get spec() { return spec; }, get opp() { return oppEl.textContent; }, get chatShown() { return chatWrap.style.display !== 'none'; }, get panelText() { return panelBody.textContent || ''; }, get hover() { return hover; }, get fx() { return fx.slice(); },
-    get root() { return root; }, start: startBot, startBot, hostMatch, joinRoom, tick, render, pick, menu, sendEmote, showEmote, deckDrop, deckDown, askRematch, finishMatch, setEndDelay: n => { endDelay = n; }, get ending() { return ending; }, openProfile, get profile() { return prof(); }, settingsPanel: openOptions, openOptions, closeOverlay, helpPanel: openGuide, openGuide, closeDrawer, deckPanel, friendsPanel: playPanel, playPanel, quit, togglePause, cellAt, key: onKey, bindingOf, actionFor, setBinding, KEY_ACTIONS, startRebind: id => { rebinding = id; }, get rebinding() { return rebinding; }, selectAll, sendOrder, armMode, sendMove, sendFocus, foePick, focusFromHover, setDeploy, clearSel, get arm() { return arm; }, sendPromoteTo, kingButton, onNetMsg, cleanCmd, sendChat, cardDown, cardMove, cardUp, setLevel: l => { level = l; }, setDeck: d => { decks = decks.filter(x => x.id !== '_test'); decks.push({ id: '_test', name: 'Test deck', cards: d.slice() }); activeDeck = '_test'; syncDeck(); }, setSetting: (k, v) => { settings[k] = v; }, setGame: (k, v) => { game[k] = v; }, get game() { return game; }, get drawerOn() { return drawerOn; }, get decks() { return decks.slice(); }, get activeDeck() { return activeDeck; }, get pfps() { return pfps; }, get palette() { return boardColors(); }, newDeck, renameDeck, deleteDeck, toggleDeck, optionsBox, gameOptionsText: GAME_TEXT, userOptionsText: SETTING_TEXT } };
+    get root() { return root; }, start: startBot, startBot, hostMatch, joinRoom, tick, render, pick, menu, sendEmote, showEmote, deckDrop, deckDown, askRematch, finishMatch, setEndDelay: n => { endDelay = n; }, get ending() { return ending; }, openProfile, get profile() { return prof(); }, settingsPanel: openOptions, openOptions, closeOverlay, helpPanel: openGuide, openGuide, closeDrawer, deckPanel, friendsPanel: playPanel, playPanel, quit, togglePause, cellAt, get game() { return game; }, get skillBox() { return skillBox; }, get skillBtns() { return skillBtns; }, cardFacts, pattern, iconSvg, useSkill, skillClick, enemyPick, friendPick, pickRoyal, myRoyal, get armSlot() { return armSlot; }, key: onKey, bindingOf, actionFor, setBinding, KEY_ACTIONS, startRebind: id => { rebinding = id; }, get rebinding() { return rebinding; }, selectAll, sendOrder, armMode, sendMove, sendFocus, foePick, focusFromHover, setDeploy, clearSel, get arm() { return arm; }, sendPromoteTo, kingButton, onNetMsg, cleanCmd, sendChat, cardDown, cardMove, cardUp, setLevel: l => { level = l; }, setDeck: d => { decks = decks.filter(x => x.id !== '_test'); decks.push({ id: '_test', name: 'Test deck', cards: d.slice() }); activeDeck = '_test'; syncDeck(); }, setSetting: (k, v) => { settings[k] = v; }, setGame: (k, v) => { game[k] = v; }, get game() { return game; }, get drawerOn() { return drawerOn; }, get decks() { return decks.slice(); }, get activeDeck() { return activeDeck; }, get pfps() { return pfps; }, get palette() { return boardColors(); }, newDeck, renameDeck, deleteDeck, toggleDeck, optionsBox, gameOptionsText: GAME_TEXT, userOptionsText: SETTING_TEXT } };
 })();

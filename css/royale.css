@@ -249,3 +249,8 @@
 }
 /* order rework: hidden order buttons, the deploy-stance chip */
 #royaleUI .rbtn.hidden { display:none; } #royaleUI .rdep { flex-basis:100%; text-align:left; }
+/* royals: the picker on the deck screen and the skill bar */
+#royaleUI .rroyals { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 6px; } #royaleUI .rroyalinfo { font-size:12px; line-height:1.35; opacity:.95; max-width:34em; } #royaleUI .rroyalinfo p { margin:3px 0; }
+#royaleUI .rskills { display:flex; flex-direction:column; gap:4px; margin-top:6px; } #royaleUI .rskills.hidden { display:none; } #royaleUI .rbtn.skill { text-align:left; } #royaleUI .rbtn.skill.ult { border-color:#e6b422; }
+#royaleUI .rskilltitle { font-weight:700; font-size:12px; letter-spacing:.06em; text-transform:uppercase; opacity:.8; }
+#royaleUI .rdeckchip .ric svg, #royaleUI .rroyalinfo .ric svg, #royaleUI .rskilltitle .ric svg { width:20px; height:20px; vertical-align:middle; } #royaleUI .ric { display:inline-block; margin-right:6px; line-height:0; }

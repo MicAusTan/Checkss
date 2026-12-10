@@ -21,7 +21,7 @@ const Royale = (() => {
     SLIDE_REACH: 3, STEP: { b: 2, r: 2, q: 2, k: 1, '\u03bd': 2 },                             // sliders attack up to 3 squares away but travel 2 per action (pacing assumption, tune)
     ORDER_COOLDOWN: 8,                                                      // per-piece wait between orders (2 s); 0 disables
     PROMO_FALLBACK: true, PROMO_HEALTH_FRAC: 1,                             // a pawn whose chosen piece is taken falls back to the best available; promoted pieces start at full Health
-    KING_DELAY: 4, KING_RECALL: 6, KING_COOLDOWN: 40, FORWARD_ROWS: 3,
+    POWERED_ROYALS: false, KING_DELAY: 4, KING_RECALL: 6, KING_COOLDOWN: 40, FORWARD_ROWS: 3,
     KING_HP: 20, KING_OUT_LOCK: 20, KING_LOW: 0.3, KING_REGEN: 1, KING_REGEN_CD: 4, KING_REGEN_IDLE: 12,   // King: own Health (shared with the Fortress only while he is home); cannot be recalled for 5 s after going out unless his Health is low (30%); at home he heals KING_REGEN every 1 s once the Fortress has not been hit for 3 s (KING_REGEN 0 = no healing)
     FORTRESS_RANGE: 4, FORTRESS_RANGE_Y: 3, KING_LOW_CD: 40, PREMOVE_TICKS: 12, BARR_GRACE: 4,   // a deploy onto an occupied square waits up to 3 s (a 'premove'); a Barricade square blocked by a piece waits 1 s
                                                         // the Fortress reaches 4 squares (all the way to the board edge files); Bastions keep TOWER_RANGE      // King: lands after 1 s, recall channel 1.5 s, 10 s before he can go out again; a lost Bastion opens 3 ranks past the river
@@ -44,6 +44,34 @@ const Royale = (() => {
     [MORTAR]: { name: 'Mortar', cost: 5, hp: 3, dmg: 2, cd: 28, init: 3, delay: 6, fixed: true, range: 6, minRange: 2, life: 48, goal: 'siege' },     // building: shells towers (then pieces) 2 to 6 squares away every 3 s, expires after 25 s
     [NIT]: { name: 'Nightrider', cost: 5, hp: 2, dmg: 2, cd: 6, init: 5, delay: 3 }                          // tower-shy hunter: repeats the knight jump along a line, hunts pieces, never enters tower range
   };
+  // ---- Royals: a deck's King can be a character with 1 passive, 3 abilities and an ultimate (cooldowns in ticks; 4 ticks = 1 s). They only matter when the match rule POWERED_ROYALS is on;
+  // with it off every royal plays as the plain Sovereign (normal King, no powers). `where`: 'out' = the King must be out of his Fortress; 'either' = also from the Fortress (at home the caster stands at its centre).
+  const ROYALS = {
+    sovereign: { name: 'Sovereign', passive: 'The normal King: no powers.', skills: [] },
+    warlord: { name: 'Warlord', passive: 'Bloodlust: +1 Damage for each kill, up to +3, fading 8 s after the last kill.', skills: [
+      { id: 'leap', name: 'Leap Strike', slot: 1, cd: 56, start: 32, where: 'out', target: 'square', range: 3, text: 'Leap up to 3 squares, then hit every enemy piece next to the landing square.' },
+      { id: 'rally', name: 'Rally Cry', slot: 2, cd: 80, start: 32, where: 'out', target: 'none', range: 3, text: 'Friendly pieces within 3 squares act at once.' },
+      { id: 'shield', name: 'Shield Wall', slot: 3, cd: 72, start: 32, where: 'out', target: 'none', text: 'Takes half damage for 4 s.' },
+      { id: 'laststand', name: 'Last Stand', slot: 4, cd: 300, start: 160, where: 'out', target: 'none', ult: true, text: 'For 6 s he cannot drop below 1 Health, hits for +2, and every hit strikes all adjacent enemy pieces.' }] },
+    cleric: { name: 'Cleric', passive: 'Mending Aura: every 3 s heals 1 Health to friendly pieces within 2 squares of him (at home: around the Fortress, and the Fortress itself every 6 s).', skills: [
+      { id: 'mend', name: 'Mend', slot: 1, cd: 80, start: 32, where: 'either', target: 'friend', range: 5, heal: 3, towerHeal: 2, text: 'Heal a friendly piece within 5 squares by 3 (a tower by 2). A target already at full Health gains 1 extra Health, once ever.' },
+      { id: 'bless', name: 'Blessing', slot: 2, cd: 80, start: 32, where: 'either', target: 'none', range: 2, text: 'Friendly pieces within 2 squares act 1.5x as often for 4 s.' },
+      { id: 'ward', name: 'Ward', slot: 3, cd: 120, start: 48, where: 'either', target: 'friend', range: 5, text: 'The next hit a friendly piece or tower within 5 squares takes is cancelled.' },
+      { id: 'pulse', name: 'Sanctuary Pulse', slot: 4, cd: 360, start: 200, where: 'either', target: 'none', ult: true, heal: 2, text: 'Heal every friendly piece and tower on the board by 2. Anything at full Health gains 1 extra Health, once ever.' }] },
+    warden: { name: 'Warden', passive: 'Garrison Drill: the Fortress garrison fires 25% faster (it works with the King at home).', skills: [
+      { id: 'barrline', name: 'Barricade Line', slot: 1, cd: 96, start: 32, where: 'either', target: 'square', range: 4, life: 32, text: 'Raise 3 Barricades in a row (for 8 s) within 4 squares. A piece standing on a square delays its Barricade by up to 1 s.' },
+      { id: 'repair', name: 'Repair', slot: 2, cd: 120, start: 48, where: 'either', target: 'friend', towersOnly: true, range: 5, heal: 2, text: 'Heal a friendly tower within 5 squares by 2. A tower already at full Health gains 1 extra Health, once ever.' },
+      { id: 'taunt', name: 'Taunt', slot: 3, cd: 64, start: 32, where: 'either', target: 'pieceOpt', range: 5, pull: 3, leash: 5, dur: 12, text: 'Pick a friendly piece (or, with nothing picked, the King when he is out): enemy pieces within 3 squares of it must go for it for 3 s, and it takes half damage meanwhile. Taunted pieces let go if it gets more than 5 squares away. Buildings and Alfils ignore it.' },
+      { id: 'citadel', name: 'Citadel', slot: 4, cd: 320, start: 160, where: 'either', target: 'none', ult: true, dur: 32, text: 'For 8 s your towers take 60% less damage.' }] },
+    mage: { name: 'Mage', passive: 'Foresight: your spells that arrive in 0.75 s or less land instantly; slower ones arrive twice as fast. Wherever he is.', skills: [
+      { id: 'bolt', name: 'Bolt', slot: 1, cd: 40, start: 24, where: 'out', target: 'enemy', range: 6, dmg: 4, text: 'A 4-damage bolt at an enemy piece within 6 squares. It never misses: hover an enemy and press the key, or click near it.' },
+      { id: 'blink', name: 'Blink', slot: 2, cd: 56, start: 32, where: 'out', target: 'square', range: 4, text: 'Teleport up to 4 squares.' },
+      { id: 'freeze', name: 'Freeze Field', slot: 3, cd: 88, start: 40, where: 'out', target: 'square', range: 5, freeze: 8, text: 'Freeze enemy pieces in a 3x3 area within 5 squares for 2 s.' },
+      { id: 'meteor', name: 'Meteor', slot: 4, cd: 320, start: 160, where: 'out', target: 'square', range: 8, delay: 6, dmg: 6, towerDmg: 3, ult: true, text: 'After 1.5 s a 3x3 area within 8 squares is struck: 6 damage to enemy pieces, 3 to towers.' }] }
+  };
+  const ROYAL_IDS = Object.keys(ROYALS);
+  const TUNE = { auraEvery: 12, auraFortress: 1, auraPieces: 1, drill: 0.75 };   // royal numbers kept in one place so balance runs can change them
+  const foresightDelay = d => (d <= 3 ? 0 : Math.floor(d / 2));          // the Mage's passive: a spell that arrives in 0.75 s (3 ticks) or less is instant, a slower one arrives twice as fast
   const KING = { name: 'King', hp: 20, dmg: 3, cd: 4, init: 3, delay: 4 };     // the royal: not a card; hp is mirrored from the Fortress pool
   // spells: r = Chebyshev radius of the area (1 = 3x3, 2 = 5x5), delay = cast delay in ticks
   const SPELLS = {
@@ -75,12 +103,14 @@ const Royale = (() => {
   function create(opts = {}) {
     const K = Object.assign({}, K0, opts.cfg || {});
     const seed = opts.seed == null ? 1 : opts.seed, doShuffle = opts.shuffle !== false;
+    const royals = { w: (opts.royals && ROYALS[opts.royals.w]) ? opts.royals.w : 'sovereign', b: (opts.royals && ROYALS[opts.royals.b]) ? opts.royals.b : 'sovereign' };
     const decks = { w: (opts.decks && opts.decks.w || DEFAULT_DECK).slice(), b: (opts.decks && opts.decks.b || DEFAULT_DECK).slice() };
     ['w', 'b'].forEach(s => { if (decks[s].length < K.HAND + 1) throw new Error('deck needs at least ' + (K.HAND + 1) + ' cards'); decks[s].forEach(c => { if (!CARDS[c]) throw new Error('unknown card ' + c); }); });
 
     function newKing() { return { out: false, cd: 0, hp: K.KING_HP, dead: false, lock: 0, hurt: -999, lowCd: 0 }; }
-    const st = { tick: 0, zones: [], deployStance: { w: 'attack', b: 'attack' }, barrWait: [], premoves: [], units: [], towers: [], mat: { w: K.MAT_START * K.MAT_PTS, b: K.MAT_START * K.MAT_PTS }, hands: {}, over: false, winner: null, reason: '', sudden: false, spells: [], barr: [], king: { w: newKing(), b: newKing() } };
+    const st = { tick: 0, zones: [], meteors: [], citadel: { w: 0, b: 0 }, royal: { w: royals.w, b: royals.b }, skillReady: { w: [], b: [] }, deployStance: { w: 'attack', b: 'attack' }, barrWait: [], premoves: [], units: [], towers: [], mat: { w: K.MAT_START * K.MAT_PTS, b: K.MAT_START * K.MAT_PTS }, hands: {}, over: false, winner: null, reason: '', sudden: false, spells: [], barr: [], king: { w: newKing(), b: newKing() } };
     let nextId = 1, nextBorn = 1, pending = [], events = [];
+    ['w', 'b'].forEach(sd => ROYALS[royals[sd]].skills.forEach(a => { st.skillReady[sd][a.slot - 1] = a.start; }));
     const log = [];
     ['w', 'b'].forEach((s, i) => { const order = doShuffle ? shuffle(decks[s].slice(), rng(seed * 2 + i + 1)) : decks[s].slice(); st.hands[s] = { hand: order.slice(0, K.HAND), queue: order.slice(K.HAND) }; });
 
@@ -180,7 +210,10 @@ const Royale = (() => {
     }
     function end(winner, reason) { if (st.over) return; st.over = true; st.winner = winner; st.reason = reason; ev({ e: 'end', winner, reason }); }
     function dealDamage(v, dmg) {                                        // returns true if v died. The King out of his Fortress has his own Health; a hit interrupts his recall
+      if (v.ward) { v.ward = false; ev({ e: 'ward', id: v.id }); return false; }                      // a Cleric's Ward cancels one hit
+      if ((v.shieldUntil || 0) > st.tick) dmg = Math.max(1, Math.floor(dmg / 2));                  // Shield Wall (and the Warden's Taunt, on any piece)
       v.hp -= dmg;
+      if (v.king && (v.lastStandUntil || 0) > st.tick && v.hp < 1) v.hp = 1;                         // Last Stand: cannot drop below 1
       if (v.king) {
         const k = st.king[v.side]; k.hp = Math.max(0, v.hp); v.recallAt = 0;
         if (v.hp <= 0) { k.dead = true; k.out = false; end(other(v.side), 'king defeated'); return true; }       // the King is the piece that matters most: if he dies the game is lost
@@ -203,7 +236,7 @@ const Royale = (() => {
       if (!approach(u, v.x, v.y, hold)) return false; lastKind = 'hit';
       const dead = dealDamage(v, u.dmg); ev({ e: 'hit', id: u.id, target: v.id, dmg: u.dmg, left: Math.max(0, v.hp) });
       if (dead) {
-        v.dead = true; st.units = st.units.filter(w => w !== v); ev({ e: 'kill', id: u.id, target: v.id, dmg: u.dmg });
+        v.dead = true; st.units = st.units.filter(w => w !== v); ev({ e: 'kill', id: u.id, target: v.id, dmg: u.dmg }); if (u.king) onKingKill(u);
         if (isPawnT(u.t) && u.t === v.t && u.cd === v.cd && !hasted(u) && !hasted(v)) { u.dead = true; st.units = st.units.filter(w => w !== u); ev({ e: 'kill', id: v.id, target: u.id, dmg: v.dmg, trade: true }); return true; }   // pawns of one kind trade when their action intervals are equal: the one that was hit strikes back, so neither side's timing wins the duel (a sped-up pawn is faster and wins on merit)
         if (!st.over) moveTo(u, v.x, v.y);   // a killing blow is a normal capture: the attacker moves onto the square
       }
@@ -218,7 +251,7 @@ const Royale = (() => {
     function hitTower(u, t, hold) {
       const line = reach(u).filter(s => s.tower === t).sort((a, b) => cheb(u, a) - cheb(u, b))[0];
       if (line && !approach(u, line.x, line.y, hold)) return false; lastKind = 'hit';
-      t.hp -= u.dmg; ev({ e: 'towerHit', id: u.id, tower: t.id, dmg: u.dmg, left: Math.max(0, t.hp) });
+      const dd = absorbTower(t, u.dmg); t.hp -= dd; ev({ e: 'towerHit', id: u.id, tower: t.id, dmg: dd, left: Math.max(0, t.hp) });
       if (t.kind === 'fortress') st.king[t.side].hurt = st.tick;
       if (t.hp <= 0) { ev({ e: 'towerDown', tower: t.id }); if (t.kind === 'fortress') fortressFalls(t); }
       if (st.sudden && !st.over) end(u.side, 'sudden death');
@@ -258,7 +291,9 @@ const Royale = (() => {
       return returnPost(u);
     }
     function actKing(u) {                                                // the King out of his Fortress: adjacent fights, otherwise walks to the square he was sent to
-      const L = reach(u), us = unitsOf(L).sort((a, b) => a.hp - b.hp || a.id - b.id); if (us.length) return hitUnit(u, us[0]);
+      const L = reach(u), us = unitsOf(L).sort((a, b) => a.hp - b.hp || a.id - b.id);
+      if (us.length && (u.lastStandUntil || 0) > st.tick) { lastKind = 'hit'; strikeAdjacent(u); return true; }   // Last Stand: every hit cleaves all adjacent enemy pieces
+      if (us.length) return hitUnit(u, us[0]);
       const ts = towersOf(L); if (ts.length) return hitTower(u, ts[0]);
       if (!u.goal) return false; if (u.x === u.goal.x && u.y === u.goal.y) { u.goal = null; return false; }
       const g = u.goal, step = firstStep(u, (x, y) => x === g.x && y === g.y); if (step) return moveTo(u, step.x, step.y); u.goal = null; return false;
@@ -319,7 +354,7 @@ const Royale = (() => {
       return false;
     }
     function shootTower(u, t) {                                          // a ranged hit on a tower: nothing moves
-      lastKind = 'hit'; t.hp -= u.dmg; ev({ e: 'towerHit', id: u.id, tower: t.id, dmg: u.dmg, left: Math.max(0, t.hp), ranged: true });
+      lastKind = 'hit'; const dd = absorbTower(t, u.dmg); t.hp -= dd; ev({ e: 'towerHit', id: u.id, tower: t.id, dmg: dd, left: Math.max(0, t.hp), ranged: true });
       if (t.kind === 'fortress') st.king[t.side].hurt = st.tick;
       if (t.hp <= 0) { ev({ e: 'towerDown', tower: t.id }); if (t.kind === 'fortress') fortressFalls(t); }
       if (st.sudden && !st.over) end(u.side, 'sudden death'); return true;
@@ -407,10 +442,10 @@ const Royale = (() => {
       const inRange = v => (t.side === 'w' ? v.y <= K.RIVER_Y : v.y >= K.RIVER_Y) && (t.kind === 'fortress' ? gx(v) <= K.FORTRESS_RANGE && gy(v) <= K.FORTRESS_RANGE_Y : gap(v) <= K.TOWER_RANGE);   // towers never shoot across the river
       const c = st.units.filter(v => v.side !== t.side && inRange(v)).sort((a, b) => (v => (v.king ? 99 : costOf(v.t)))(b) - (v => (v.king ? 99 : costOf(v.t)))(a) || a.hp - b.hp || gap(a) - gap(b) || a.id - b.id); if (!c.length) return;   // priority: the most valuable (highest Material cost) piece in range
       const v = c[0];
-      if (v.evade && st.tick >= (v.evadeAt || 0)) { v.evadeAt = st.tick + 20; ev({ e: 'dodge', tower: t.id, target: v.id }); t.ready = st.tick + (t.kind === 'fortress' ? K.FORTRESS_CD : K.BASTION_CD); evadeMove(v); return; }   // an Alfil dodges one tower shot every 5 s and leaps away for free
+      if (v.evade && st.tick >= (v.evadeAt || 0)) { v.evadeAt = st.tick + 20; ev({ e: 'dodge', tower: t.id, target: v.id }); t.ready = st.tick + towerCd(t); evadeMove(v); return; }   // an Alfil dodges one tower shot every 5 s and leaps away for free
       const dmg = t.kind === 'fortress' ? K.FORTRESS_DMG : K.BASTION_DMG, dead = dealDamage(v, dmg); ev({ e: 'towerFire', tower: t.id, target: v.id, dmg, left: Math.max(0, v.hp) });
       if (dead) { v.dead = true; st.units = st.units.filter(w => w !== v); ev({ e: 'kill', tower: t.id, target: v.id, dmg }); }
-      t.ready = st.tick + (t.kind === 'fortress' ? K.FORTRESS_CD : K.BASTION_CD);
+      t.ready = st.tick + towerCd(t);
     }
     const BEHAVIOUR = { p: actPawn, [BER]: actBerolina, [ALF]: actAlfil, [WAZ]: actWazir, [NIT]: actNightrider, [CANNON]: actBuilding, [MORTAR]: actBuilding, n: actKnight, b: actBishop, r: actRook, q: actQueen, [CAMEL]: actCamel, k: actKing };
     // The enemy Fortress is gone but their King is still out: pieces that have nothing else to do go after him (pawns keep promoting).
@@ -460,6 +495,7 @@ const Royale = (() => {
       return moveTo(u, step.x, step.y);
     }
     const doAct = u => {
+      if ((u.tauntUntil || 0) > st.tick && !u.fixed && u.t !== 'k' && u.t !== ALF) { const r = tauntAct(u); if (r !== undefined) return r; }   // Taunt overrides the piece's own plan
       if (u.t !== 'k' && u.go) { const r = moveAct(u); if (r !== undefined) return r; }
       if (u.t !== 'k' && u.focus) { const r = focusAct(u); if (r !== undefined) return r; }
       if (u.stance === 'hold' && u.t !== 'k' && u.dir !== 'promote') return holdAct(u);
@@ -468,6 +504,101 @@ const Royale = (() => {
 
     // ---- commands (validated when issued AND again when applied, so a replay behaves identically)
     const kingUnit = side => st.units.find(u => u.king && u.side === side) || null;
+    // ---- royals: powers, overheal, Ward
+    const powered = side => !!K.POWERED_ROYALS && st.royal[side] !== 'sovereign';
+    const royalDef = side => (K.POWERED_ROYALS ? ROYALS[st.royal[side]] : ROYALS.sovereign);
+    const casterAt = side => { const k = kingUnit(side); if (k) return { x: k.x, y: k.y, out: true, u: k }; const F = fortressOf(side); return F && F.hp > 0 && !st.king[side].dead ? { x: F.x0 + (F.w - 1) / 2, y: F.y0 + (F.h - 1) / 2, out: false, u: null } : null; };
+    function healEntity(e, n, over) {                                    // heals a unit or tower; with `over`, a full-Health target gains 1 extra Health ONCE EVER (it never raises its maximum, and the extra point cannot be healed back)
+      const was = e.hp, base = Math.min(n, Math.max(0, e.maxhp - e.hp)); e.hp += base;
+      if (over && !e.king && base < n && e.hp >= e.maxhp && !e.overUsed) { e.hp = e.maxhp + 1; e.overUsed = true; }
+      if (e.king && st.king[e.side]) st.king[e.side].hp = Math.min(K.KING_HP, e.hp);
+      const gained = e.hp - was; if (gained > 0) ev({ e: 'heal', id: e.id, amount: gained }); return gained;
+    }
+    const absorbTower = (t, dmg) => { if (t.ward) { t.ward = false; ev({ e: 'ward', id: t.id }); return 0; } if ((st.citadel[t.side] || 0) > st.tick) dmg = Math.max(1, Math.round(dmg * 0.4)); return dmg; };   // Ward cancels a hit; Citadel cuts it by 60%
+    const towerCd = t => { const cd = t.kind === 'fortress' ? K.FORTRESS_CD : K.BASTION_CD; return t.kind === 'fortress' && powered(t.side) && st.royal[t.side] === 'warden' ? Math.round(cd * TUNE.drill) : cd; };   // the Warden's Garrison Drill
+    function tauntAct(u) {                                               // a taunted piece goes for the King that taunted it: hits him if it can, else walks toward him (pawns only hit him if he is in reach)
+      const kk = st.units.find(v => v.id === u.tauntId && !v.dead); if (!kk || cheb(u, kk) > (u.tauntLeash || 5)) { u.tauntUntil = 0; return undefined; }   // the leash: it does not chase half the map
+      if (unitsOf(reach(u)).includes(kk)) return hitUnit(u, kk);
+      if (isPawnT(u.t)) return undefined;
+      const step = firstStep(u, (x, y) => geom(u.t, x, y).some(q => q.x === kk.x && q.y === kk.y)); return step ? moveTo(u, step.x, step.y) : undefined;
+    }
+    function onKingKill(u) { if (powered(u.side) && st.royal[u.side] === 'warlord') { u.blood = Math.min(3, (u.blood || 0) + 1); u.bloodUntil = st.tick + 32; } }   // Bloodlust
+    function strikeAdjacent(u) {                                         // every enemy piece next to u takes u's damage (Last Stand, Leap Strike)
+      st.units.filter(v => v.side !== u.side && !v.dead && cheb(u, v) <= 1).sort(initOrder).forEach(v => {
+        const dead = dealDamage(v, u.dmg); ev({ e: 'hit', id: u.id, target: v.id, dmg: u.dmg, left: Math.max(0, v.hp) });
+        if (dead) { v.dead = true; st.units = st.units.filter(w => w !== v); ev({ e: 'kill', id: u.id, target: v.id, dmg: u.dmg }); if (u.king) onKingKill(u); }
+      });
+    }
+    function hurtTower(attSide, t, dmg) {                                // damage a tower from a spell-like source (Meteor)
+      const dd = absorbTower(t, dmg); t.hp -= dd; ev({ e: 'towerHit', tower: t.id, dmg: dd, left: Math.max(0, t.hp), spell: 'meteor' });
+      if (t.kind === 'fortress') st.king[t.side].hurt = st.tick;
+      if (t.hp <= 0) { ev({ e: 'towerDown', tower: t.id }); if (t.kind === 'fortress') fortressFalls(t); }
+      if (st.sudden && !st.over) end(attSide, 'sudden death');
+    }
+    const friendTarget = (side, id) => (typeof id === 'string' ? st.towers.find(t => t.id === id && t.side === side && t.hp > 0) : st.units.find(v => v.id === id && v.side === side && !v.dead)) || null;
+    const gapTo = (t, x, y) => Math.max(Math.max(t.x0 - x, 0, x - (t.x0 + t.w - 1)), Math.max(t.y0 - y, 0, y - (t.y0 + t.h - 1)));
+    function skillCheck(side, cmd) {
+      if (!K.POWERED_ROYALS) return 'royal powers are off in this match';
+      const ab = royalDef(side).skills.find(a => a.slot === cmd.slot); if (!ab) return 'that royal has no such ability';
+      if (st.king[side].dead) return 'the King has fallen';
+      const c = casterAt(side); if (!c) return 'the King has no Fortress to stand in';
+      if (ab.where === 'out' && !c.out) return 'the King must be out of his Fortress';
+      if (c.u && (c.u.frozenUntil || 0) > st.tick) return 'the King is frozen';
+      if (st.tick < (st.skillReady[side][ab.slot - 1] || 0)) return 'still recharging';
+      const D = (x, y) => Math.max(Math.abs(x - c.x), Math.abs(y - c.y));
+      if (ab.target === 'square') {
+        if (!inB(cmd.x, cmd.y)) return 'pick a square'; if (D(cmd.x, cmd.y) > ab.range) return 'too far away';
+        if ((ab.id === 'leap' || ab.id === 'blink') && (D(cmd.x, cmd.y) === 0 || !canStand(cmd.x, cmd.y))) return 'that square is not free';
+      } else if (ab.target === 'enemy') {
+        const v = st.units.find(w => w.id === cmd.target && w.side !== side && !w.dead); if (!v) return 'pick an enemy piece'; if (D(v.x, v.y) > ab.range) return 'too far away';
+      } else if (ab.target === 'pieceOpt') {
+        if (cmd.target == null) { if (!c.out) return 'the King is at home: pick a friendly piece'; }
+        else { const e = st.units.find(w => w.id === cmd.target && w.side === side && !w.dead); if (!e) return 'pick a friendly piece'; if (D(e.x, e.y) > ab.range) return 'too far away'; }
+      } else if (ab.target === 'friend') {
+        const e = friendTarget(side, cmd.target); if (!e) return ab.towersOnly ? 'pick a friendly tower' : 'pick a friendly piece or tower'; if (ab.towersOnly && !e.kind) return 'pick a friendly tower'; if (ab.noTowers && e.kind) return 'pick a friendly piece (this ability does not work on towers)'; if ((e.kind ? gapTo(e, c.x, c.y) : D(e.x, e.y)) > ab.range) return 'too far away';
+      }
+      return '';
+    }
+    function doSkill(side, cmd) {
+      const ab = royalDef(side).skills.find(a => a.slot === cmd.slot), c = casterAt(side), k = c.u;
+      st.skillReady[side][ab.slot - 1] = st.tick + ab.cd; ev({ e: 'skill', side, slot: ab.slot, skill: ab.id, x: cmd.x, y: cmd.y, target: cmd.target });
+      const kill = (att, v) => { v.dead = true; st.units = st.units.filter(w => w !== v); ev({ e: 'kill', id: att ? att.id : undefined, target: v.id, dmg: 0, spell: ab.id }); };
+      if (ab.id === 'leap') { moveTo(k, cmd.x, cmd.y); k.dmg = kingDmg(k); strikeAdjacent(k); }
+      else if (ab.id === 'rally') st.units.filter(u => u.side === side && !u.king && !u.dead && cheb(k, u) <= ab.range).sort(initOrder).forEach(actNow);
+      else if (ab.id === 'shield') k.shieldUntil = st.tick + 16;
+      else if (ab.id === 'laststand') { k.lastStandUntil = st.tick + 24; k.dmg = kingDmg(k); }
+      else if (ab.id === 'mend') { const tg = friendTarget(side, cmd.target); healEntity(tg, tg.kind ? ab.towerHeal : ab.heal, true); }
+      else if (ab.id === 'bless') st.units.filter(u => u.side === side && !u.dead && cheb(c, u) <= ab.range).forEach(u => { u.hasteUntil = Math.max(u.hasteUntil || 0, st.tick + 16); u.hasteAcc = 0; });
+      else if (ab.id === 'ward') friendTarget(side, cmd.target).ward = true;
+      else if (ab.id === 'pulse') { st.units.filter(u => u.side === side && !u.dead).sort(initOrder).forEach(u => healEntity(u, ab.heal, true)); st.towers.filter(t => t.side === side && t.hp > 0).forEach(t => healEntity(t, ab.heal, true)); }
+      else if (ab.id === 'barrline') dropBarricades(cmd.x, cmd.y, ab.life);
+      else if (ab.id === 'repair') healEntity(friendTarget(side, cmd.target), ab.heal, true);
+      else if (ab.id === 'taunt') { const tg = cmd.target != null ? st.units.find(w => w.id === cmd.target) : k; tg.shieldUntil = Math.max(tg.shieldUntil || 0, st.tick + ab.dur); st.units.filter(u => u.side !== side && !u.dead && !u.fixed && u.t !== 'k' && u.t !== ALF && cheb(tg, u) <= ab.pull).forEach(u => { u.tauntUntil = st.tick + ab.dur; u.tauntId = tg.id; u.tauntLeash = ab.leash; }); }   // a tank: half damage while it draws their attacks
+      else if (ab.id === 'citadel') st.citadel[side] = st.tick + ab.dur;
+      else if (ab.id === 'bolt') { const v = st.units.find(w => w.id === cmd.target); const dead = dealDamage(v, ab.dmg); ev({ e: 'hit', id: k.id, target: v.id, dmg: ab.dmg, left: Math.max(0, v.hp), ranged: true, spell: 'bolt' }); if (dead) kill(k, v); }
+      else if (ab.id === 'blink') moveTo(k, cmd.x, cmd.y);
+      else if (ab.id === 'freeze') st.units.filter(u => u.side !== side && !u.dead && Math.max(Math.abs(u.x - cmd.x), Math.abs(u.y - cmd.y)) <= 1).forEach(u => { u.ready = st.tick + ab.freeze + Math.max(0, u.ready - st.tick); u.frozenUntil = st.tick + ab.freeze; });
+      else if (ab.id === 'meteor') st.meteors.push({ side, x: cmd.x, y: cmd.y, at: st.tick + ab.delay });
+    }
+    const kingDmg = u => { let d = KING.dmg; if ((u.bloodUntil || 0) > st.tick) d += u.blood || 0; else u.blood = 0; if ((u.lastStandUntil || 0) > st.tick) d += 2; return d; };
+    function royalTick() {                                               // every tick: King damage bonuses, the Cleric's aura, Meteors landing
+      st.units.forEach(u => { if (u.king) u.dmg = kingDmg(u); });
+      if (!K.POWERED_ROYALS) return;
+      if (st.tick % TUNE.auraEvery === 0) ['w', 'b'].forEach(sd => {
+        if (st.royal[sd] !== 'cleric' || st.king[sd].dead) return; const c = casterAt(sd); if (!c) return;
+        if (c.out) st.units.filter(u => u.side === sd && !u.king && !u.dead && cheb(c.u, u) <= 2).sort(initOrder).forEach(u => healEntity(u, TUNE.auraPieces, false));
+        else { const F = fortressOf(sd); if (TUNE.auraFortress && st.tick % (TUNE.auraEvery * 2) === 0) healEntity(F, TUNE.auraFortress, false); st.units.filter(u => u.side === sd && !u.king && !u.dead && gapTo(F, u.x, u.y) <= 2).sort(initOrder).forEach(u => healEntity(u, TUNE.auraPieces, false)); }
+      });
+      st.meteors = st.meteors.filter(m => {
+        if (m.at > st.tick) return true; const ab = ROYALS.mage.skills[3];
+        ev({ e: 'meteor', side: m.side, x: m.x, y: m.y });
+        st.units.filter(v => v.side !== m.side && !v.dead && Math.max(Math.abs(v.x - m.x), Math.abs(v.y - m.y)) <= 1).sort(initOrder).forEach(v => {
+          const dead = dealDamage(v, ab.dmg); ev({ e: 'hit', target: v.id, dmg: ab.dmg, left: Math.max(0, v.hp), spell: 'meteor' }); if (dead && !st.over) { v.dead = true; st.units = st.units.filter(w => w !== v); ev({ e: 'kill', target: v.id, dmg: ab.dmg, spell: 'meteor' }); }
+        });
+        st.towers.filter(t => t.side !== m.side && t.hp > 0 && Math.max(Math.abs(Math.max(t.x0 - m.x, 0, m.x - (t.x0 + t.w - 1))), Math.abs(Math.max(t.y0 - m.y, 0, m.y - (t.y0 + t.h - 1)))) <= 1).forEach(t => hurtTower(m.side, t, ab.towerDmg));
+        return false;
+      });
+    }
     const mine = (side, ids) => st.units.filter(u => u.side === side && !u.dead && Array.isArray(ids) && ids.includes(u.id));
     function squareOk(side, x, y) {
       if (!zoneOk(side, x, y)) return 'not in your deploy zone';
@@ -500,6 +631,7 @@ const Royale = (() => {
       return out;
     }
     const focusTargets = (side, ids) => (Array.isArray(ids) ? ids : []).filter(id => (typeof id === 'string' ? st.towers.some(t => t.id === id && t.side !== side && t.hp > 0) : st.units.some(v => v.id === id && v.side !== side && !v.dead)));
+    function dropBarricades(cx, cy, life) { [-1, 0, 1].forEach(d => { const x = cx + d; if (!walkable(x, cy)) return; if (!unitAt(x, cy)) st.barr.push({ x, y: cy, until: st.tick + life }); else st.barrWait.push({ x, y: cy, until: st.tick + K.BARR_GRACE, life }); }); }   // a piece on the square: wait 1 s for it to leave
     function checkDeploy(side, slot, x, y, allowWait) {
       if (st.over) return 'game over';
       if (side !== 'w' && side !== 'b') return 'bad side';
@@ -520,6 +652,7 @@ const Royale = (() => {
         case 'order': return mine(side, cmd.ids).some(u => ORDERS[u.t] && ORDERS[u.t].includes(cmd.order) && st.tick >= (u.orderReady || 0)) ? '' : 'no selected piece can take that order';
         case 'move': return planMove(side, cmd.ids, cmd.x, cmd.y).length ? '' : 'no selected piece can go there';
         case 'focus': return !focusTargets(side, cmd.targets).length ? 'pick an enemy first' : mine(side, cmd.ids).some(u => FOCUS_TYPES.includes(u.t) && st.tick >= (u.orderReady || 0)) ? '' : 'no selected piece takes that order';
+        case 'skill': return skillCheck(side, cmd);
         case 'deployStance': return cmd.stance === 'attack' || cmd.stance === 'hold' ? '' : 'unknown stance';
         case 'promoteTo': return ['n', 'b', 'r', 'q', 'auto'].includes(cmd.piece) && mine(side, cmd.ids).some(u => isPawnT(u.t)) ? '' : 'select pawns first';
         default: return 'unknown command';
@@ -540,7 +673,7 @@ const Royale = (() => {
       st.mat[side] -= info.cost * K.MAT_PTS; h.hand[cmd.slot] = h.queue.shift(); h.queue.push(card); ev({ e: 'play', side, card, cost: info.cost });
       if (info.kind === 'piece') { const u = place(side, card, cmd.x, cmd.y); ev({ e: 'deploy', id: u.id, side, t: card, x: cmd.x, y: cmd.y }); }
       else if (info.kind === 'phalanx') { const cx = phalanxX(side, cmd.x, cmd.y); [-1, 0, 1].forEach(d => { const u = place(side, info.piece || 'p', cx + d, cmd.y, { ready: st.tick + info.delay }); ev({ e: 'deploy', id: u.id, side, t: info.piece || 'p', x: u.x, y: u.y }); }); }
-      else { st.spells.push({ id: nextId++, side, card, x: cmd.x, y: cmd.y, at: st.tick + info.delay }); ev({ e: 'cast', side, card, x: cmd.x, y: cmd.y }); }
+      else { st.spells.push({ id: nextId++, side, card, x: cmd.x, y: cmd.y, at: st.tick + (powered(side) && st.royal[side] === 'mage' ? foresightDelay(info.delay) : info.delay) }); ev({ e: 'cast', side, card, x: cmd.x, y: cmd.y }); }
     }
     function applyCommand(c) {
       const { side, cmd } = c; if (validate(side, cmd)) return;       // state changed since it was issued: silently dropped
@@ -564,6 +697,7 @@ const Royale = (() => {
           m.u.go = { x: m.x, y: m.y, until: st.tick + GO_TICKS, wait: 0 }; m.u.focus = null; if (m.u.dir === 'promote') m.u.dir = null; m.u.orderReady = st.tick + K.ORDER_COOLDOWN;
         }); return ev({ e: 'order', side, order: 'move' });
         case 'focus': { const tg = focusTargets(side, cmd.targets); mine(side, cmd.ids).forEach(u => { if (FOCUS_TYPES.includes(u.t) && st.tick >= (u.orderReady || 0)) { u.focus = tg.slice(); u.go = null; if (u.dir === 'promote') u.dir = null; u.orderReady = st.tick + K.ORDER_COOLDOWN; } }); return ev({ e: 'order', side, order: 'focus' }); }
+        case 'skill': doSkill(side, cmd); return;
         case 'deployStance': st.deployStance[side] = cmd.stance; return;
         case 'promoteTo': return mine(side, cmd.ids).forEach(u => { if (isPawnT(u.t)) u.promoteTo = cmd.piece === 'auto' ? null : cmd.piece; });
       }
@@ -582,10 +716,10 @@ const Royale = (() => {
       ev({ e: 'spell', card: sp.card, side: sp.side, x: sp.x, y: sp.y });
       if (sp.card === 'surge' || sp.card === 'stampede') st.units.filter(u => u.side === sp.side && inArea(u)).sort(initOrder).forEach(u => actNow(u));
       else if (sp.card === 'haste') st.units.filter(u => u.side === sp.side && inArea(u)).forEach(u => { u.hasteUntil = Math.max(u.hasteUntil || 0, st.tick + info.dur); u.hasteAcc = 0; });   // friendly pieces in the area act 1.5x as often for 6 s
-      else if (sp.card === 'skewer') { const y1 = sp.side === 'w' ? Math.min(K.H - 1, sp.y + info.len - 1) : Math.max(0, sp.y - info.len + 1); st.zones.push({ side: sp.side, x: sp.x, y0: sp.y, y1, until: st.tick + info.linger, dmg: info.dmg, hit: [] }); }   // a file strip, forward from the square: lives 1 s, hits each enemy piece once
+      else if (sp.card === 'skewer') { const h = (info.len - 1) / 2; st.zones.push({ side: sp.side, x: sp.x, y0: Math.max(0, sp.y - h), y1: Math.min(K.H - 1, sp.y + h), until: st.tick + info.linger, dmg: info.dmg, hit: [] }); }   // a file strip centred on the square: 3 each way. Lives 1 s, hits each enemy piece once
       else if (sp.card === 'sanct') st.units.filter(u => u.side === sp.side && !u.king && inArea(u) && u.hp < u.maxhp).sort(initOrder).forEach(u => { const n = Math.min(info.heal, u.maxhp - u.hp); u.hp += n; ev({ e: 'heal', id: u.id, amount: n }); });
       else if (sp.card === 'zug') st.units.filter(u => u.side !== sp.side && inArea(u)).forEach(u => { u.ready = st.tick + info.freeze + Math.max(0, u.ready - st.tick); u.frozenUntil = st.tick + info.freeze; });   // freeze pauses the timer: it resumes where it left off
-      else if (sp.card === 'barr') [-1, 0, 1].forEach(d => { const x = sp.x + d; if (!walkable(x, sp.y)) return; if (!unitAt(x, sp.y)) st.barr.push({ x, y: sp.y, until: st.tick + info.life }); else st.barrWait.push({ x, y: sp.y, until: st.tick + K.BARR_GRACE, life: info.life }); });   // a piece on the square: wait 1 s for it to leave
+      else if (sp.card === 'barr') dropBarricades(sp.x, sp.y, info.life);
     }
 
     const matRate = tick => { let r = K.REGEN; (K.MAT_RATE || []).forEach(p => { if (tick >= p[0]) r = p[1]; }); return r; };
@@ -605,6 +739,7 @@ const Royale = (() => {
       st.barrWait = st.barrWait.filter(w => { if (st.tick > w.until) return false; if (walkable(w.x, w.y) && !unitAt(w.x, w.y)) { st.barr.push({ x: w.x, y: w.y, until: st.tick + w.life }); return false; } return true; });
       processPremoves();
       const due = st.spells.filter(sp => sp.at <= st.tick); st.spells = st.spells.filter(sp => sp.at > st.tick); due.forEach(castSpell);
+      royalTick();
       st.zones = (st.zones || []).filter(z => {                          // Skewer strips: every enemy piece standing on (or stepping onto) the strip while it is live is hit once
         const lo = Math.min(z.y0, z.y1), hi = Math.max(z.y0, z.y1);
         st.units.filter(v => v.side !== z.side && !v.dead && v.x === z.x && v.y >= lo && v.y <= hi && !z.hit.includes(v.id)).sort(initOrder).forEach(v => {
@@ -636,24 +771,24 @@ const Royale = (() => {
     }
 
     const snapshot = () => ({
-      tick: st.tick, deployStance: Object.assign({ w: 'attack', b: 'attack' }, st.deployStance), over: st.over, winner: st.winner, reason: st.reason, sudden: st.sudden,
+      tick: st.tick, citadel: Object.assign({}, st.citadel), royal: Object.assign({}, st.royal), powered: !!K.POWERED_ROYALS, skillReady: { w: st.skillReady.w.slice(), b: st.skillReady.b.slice() }, meteors: st.meteors.map(m => ({ side: m.side, x: m.x, y: m.y, at: m.at })), deployStance: Object.assign({ w: 'attack', b: 'attack' }, st.deployStance), over: st.over, winner: st.winner, reason: st.reason, sudden: st.sudden,
       mat: { w: Math.floor(st.mat.w / K.MAT_PTS), b: Math.floor(st.mat.b / K.MAT_PTS) }, matPts: { w: st.mat.w, b: st.mat.b },
       hands: { w: { hand: st.hands.w.hand.slice(), next: st.hands.w.queue[0] }, b: { hand: st.hands.b.hand.slice(), next: st.hands.b.queue[0] } },
-      units: st.units.map(u => ({ id: u.id, side: u.side, t: u.t, x: u.x, y: u.y, hp: u.hp, maxhp: u.maxhp, ready: u.ready, cd: u.cdUsed || u.cd, stance: u.stance || 'attack', hasteUntil: u.hasteUntil || 0, evadeAt: u.evade ? (u.evadeAt || 0) : undefined, fixed: u.fixed || undefined, range: u.range, expire: u.expire, life: u.life, dir: u.dir || null, go: u.go ? { x: u.go.x, y: u.go.y } : null, focus: u.focus ? u.focus.slice() : null, post: u.post || null, king: !!u.king, promoted: !!u.promoted, promoteTo: u.promoteTo || null, frozen: (u.frozenUntil || 0) > st.tick, recalling: !!u.recallAt, goal: u.goal || null, dep: u.dep, arrive: u.arrive })),
+      units: st.units.map(u => ({ id: u.id, side: u.side, t: u.t, x: u.x, y: u.y, hp: u.hp, maxhp: u.maxhp, ready: u.ready, cd: u.cdUsed || u.cd, stance: u.stance || 'attack', hasteUntil: u.hasteUntil || 0, taunt: (u.tauntUntil || 0) > st.tick ? 1 : undefined, ward: u.ward || undefined, fx: u.king ? { shield: u.shieldUntil || 0, last: u.lastStandUntil || 0, blood: (u.bloodUntil || 0) > st.tick ? (u.blood || 0) : 0 } : undefined, evadeAt: u.evade ? (u.evadeAt || 0) : undefined, fixed: u.fixed || undefined, range: u.range, expire: u.expire, life: u.life, dir: u.dir || null, go: u.go ? { x: u.go.x, y: u.go.y } : null, focus: u.focus ? u.focus.slice() : null, post: u.post || null, king: !!u.king, promoted: !!u.promoted, promoteTo: u.promoteTo || null, frozen: (u.frozenUntil || 0) > st.tick, recalling: !!u.recallAt, goal: u.goal || null, dep: u.dep, arrive: u.arrive })),
       premoves: st.premoves.map(p => ({ side: p.side, card: p.card, x: p.x, y: p.y, until: p.until })), spells: st.spells.map(p => ({ side: p.side, card: p.card, x: p.x, y: p.y, at: p.at })), zones: (st.zones || []).map(z => ({ side: z.side, x: z.x, y0: z.y0, y1: z.y1, until: z.until })), barr: st.barr.map(b => ({ x: b.x, y: b.y, until: b.until })), king: { w: Object.assign({ maxhp: K.KING_HP }, st.king.w), b: Object.assign({ maxhp: K.KING_HP }, st.king.b) },
-      towers: st.towers.map(t => ({ id: t.id, side: t.side, kind: t.kind, x0: t.x0, y0: t.y0, w: t.w, h: t.h, hp: t.hp, maxhp: t.maxhp }))
+      towers: st.towers.map(t => ({ id: t.id, side: t.side, kind: t.kind, x0: t.x0, y0: t.y0, w: t.w, h: t.h, hp: t.hp, maxhp: t.maxhp, ward: t.ward || undefined }))
     });
     // Network play: the host runs the sim and sends view(side) every tick; the guest's copy never steps, it only loads those states (so can/check/snapshot work there).
     const loadState = o => { Object.keys(st).forEach(k => { delete st[k]; }); Object.assign(st, JSON.parse(JSON.stringify(o))); };
     const view = side => { const c = JSON.parse(JSON.stringify(st)); ['w', 'b'].forEach(x => { if (x !== side) c.hands[x] = { hand: [], queue: [] }; }); return c; };   // hands other than your own stay hidden (a spectator sees none)
-    const record = () => ({ v: 1, seed, decks, cfg: opts.cfg || {}, shuffle: doShuffle, ticks: st.tick, commands: log.map(c => ({ tick: c.tick, side: c.side, cmd: Object.assign({}, c.cmd) })) });
+    const record = () => ({ v: 1, seed, decks, royals: Object.assign({}, st.royal), cfg: opts.cfg || {}, shuffle: doShuffle, ticks: st.tick, commands: log.map(c => ({ tick: c.tick, side: c.side, cmd: Object.assign({}, c.cmd) })) });
     return { K, st, step, loadState, view, command, check: checkDeploy, can: validate, snapshot, record, status: () => ({ over: st.over, winner: st.winner, reason: st.reason }),
              events: () => events, phalanxX, matRate, _: { place, unitAt, towerAt, walkable, attackSquares } };
   }
 
   // Re-simulate a record exactly (same commands on the same ticks).
   function replay(rec, upTo) {
-    const sim = create({ seed: rec.seed, decks: rec.decks, cfg: rec.cfg, shuffle: rec.shuffle });
+    const sim = create({ seed: rec.seed, decks: rec.decks, royals: rec.royals, cfg: rec.cfg, shuffle: rec.shuffle });
     const end = upTo == null ? rec.ticks : Math.min(upTo, rec.ticks); let i = 0;
     for (let t = 0; t < end; t++) { while (i < rec.commands.length && rec.commands[i].tick === t) { const c = rec.commands[i++]; sim.command(c.side, c.cmd); } sim.step(); }
     return sim;
@@ -682,12 +817,77 @@ const Royale = (() => {
     }
     return DEFAULT_DECK.map(c => (CARDS[c].kind === 'spell' ? BER : c));
   }
+  function botRoyal(level, seed) {                                      // Easy plays the plain King; Normal and Hard get a seeded royal (it only matters when the Royal powers rule is on)
+    if (level === 'easy') return 'sovereign'; const ids = ROYAL_IDS.filter(id => id !== 'sovereign'), r = rng((seed || 1) * 31337 + 5); return ids[Math.floor(r() * ids.length)];
+  }
   function bot(level, seed) {
     const r = rng((seed || 1) * 7919 + 13), lv = level === 'hard' ? 'hard' : level === 'normal' ? 'normal' : 'easy', every = lv === 'hard' ? 3 : lv === 'normal' ? 6 : 8, B = { level: lv, next: 0, failed: 0, played: 0 };
     const LANES = { left: [2, 3], right: [7, 8], mid: [4, 5, 6] }, costT = t => (DEFS[t] || { cost: 9 }).cost;
+    B.stats = { skills: {}, kingOut: 0, recalls: 0 };                    // what the royal logic did (for balance runs)
+    B.royalThink = (sim, side) => {                                      // royal abilities and King management; returns the command result when it acted
+      const st = sim.st, K = sim.K; if (!K.POWERED_ROYALS || lv === 'easy' || st.tick < 80 || st.over) return null;
+      const rid = st.royal[side], R = ROYALS[rid]; if (!R || !R.skills.length || st.king[side].dead) return null;
+      const hard = lv === 'hard', D = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)), RV = K.RIVER_Y;
+      const kU = st.units.find(u => u.king && u.side === side), F = st.towers.find(t => t.kind === 'fortress' && t.side === side && t.hp > 0);
+      const caster = kU ? { x: kU.x, y: kU.y } : F ? { x: F.x0 + 1, y: F.y0 + 1 } : null; if (!caster) return null;
+      const foes = st.units.filter(u => u.side !== side && !u.dead), mine = st.units.filter(u => u.side === side && !u.dead && !u.king);
+      const onMyHalf = u => (side === 'w' ? u.y < RV : u.y > RV), forward = mine.filter(u => (side === 'w' ? u.y > RV : u.y < RV));
+      const gapT = (t, p) => Math.max(Math.max(t.x0 - p.x, 0, p.x - (t.x0 + t.w - 1)), Math.max(t.y0 - p.y, 0, p.y - (t.y0 + t.h - 1)));
+      const myTowers = st.towers.filter(t => t.side === side && t.hp > 0), enemyTowers = st.towers.filter(t => t.side !== side && t.hp > 0);
+      const cost = t => (DEFS[t] || { cost: 1 }).cost;
+      const cast = (slot, extra) => { if ((st.skillReady[side][slot - 1] || 0) > st.tick) return null; const cmd = Object.assign({ type: 'skill', slot }, extra || {}); const res = sim.command(side, cmd); if (res.ok) { const id = R.skills[slot - 1].id; B.stats.skills[id] = (B.stats.skills[id] || 0) + 1; return res; } return null; };
+      const skipSome = () => lv === 'normal' && r() < 0.4;                // Normal reacts late and misses chances
+      // ---- the King: send him out (only for royals whose abilities need it), steer him, bring him home
+      if (R.skills.some(a => a.where === 'out')) {
+        if (!kU) {
+          if (st.tick >= 120 && forward.length >= 3 && !foes.some(onMyHalf) && !skipSome() && (st.skillReady[side].some(x => (x || 0) <= st.tick))) {
+            const ax = Math.round(forward.reduce((t, u) => t + u.x, 0) / forward.length), y = side === 'w' ? RV - 1 : RV + 1;
+            for (const x of [ax, ax - 1, ax + 1, ax - 2, ax + 2, 5]) { const res = sim.command(side, { type: 'kingOut', x: Math.max(0, Math.min(K.W - 1, x)), y }); if (res.ok) { B.stats.kingOut++; return res; } }
+          }
+        } else {
+          const adj = foes.filter(e => D(e, kU) <= 1).length;
+          if (kU.hp <= 8 || (kU.hp <= 12 && adj >= 2)) { const res = sim.command(side, { type: 'recall' }); if (res.ok) { B.stats.recalls++; return res; } }
+        }
+      }
+      let act = null;
+      const kAdj = kU ? foes.filter(e => D(e, kU) <= 1) : [];
+      if (rid === 'warlord' && kU) {
+        if (kAdj.length >= 2 || (kU.hp <= 10 && kAdj.length >= 1)) act = cast(4);
+        if (!act && kAdj.length >= 1 && kU.hp <= (hard ? 14 : 12)) act = cast(3);
+        if (!act && mine.filter(u => D(u, kU) <= 3).length >= 3 && foes.some(e => D(e, kU) <= 4)) act = cast(2);
+        if (!act) { let best = null, bs = 1; for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) { const sq = { x: kU.x + dx, y: kU.y + dy }; if (!(dx || dy) || sim.can(side, { type: 'skill', slot: 1, x: sq.x, y: sq.y })) continue; const n = foes.filter(e => D(e, sq) <= 1).length; if (n > bs) { bs = n; best = sq; } } if (best) act = cast(1, { x: best.x, y: best.y }); }
+      } else if (rid === 'mage' && kU) {
+        const grid = (rng2, minN, slot, extraScore) => { let best = null, bs = 0; for (let dx = -rng2; dx <= rng2; dx++) for (let dy = -rng2; dy <= rng2; dy++) { const sq = { x: kU.x + dx, y: kU.y + dy }; if (sq.x < 0 || sq.y < 0 || sq.x >= K.W || sq.y >= K.H) continue; const n = foes.filter(e => D(e, sq) <= 1).length * 2 + (extraScore ? extraScore(sq) : 0); if (n > bs) { bs = n; best = sq; } } return bs >= minN ? best : null; };
+        const towerHit = sq => enemyTowers.filter(t => gapT(t, sq) <= 1).length * 3;
+        let m = grid(8, hard ? 6 : 8, 4, towerHit); if (m) act = cast(4, { x: m.x, y: m.y });
+        if (!act) { m = grid(5, 6, 3); if (m) act = cast(3, { x: m.x, y: m.y }); }
+        if (!act) { const inR = foes.filter(e => D(e, kU) <= 6), kills = inR.filter(e => e.hp <= 4).sort((a, b) => cost(b.t) - cost(a.t))[0], dear = inR.filter(e => cost(e.t) >= 4).sort((a, b) => cost(b.t) - cost(a.t))[0], tgt = kills || (hard ? dear : null); if (tgt) act = cast(1, { target: tgt.id }); }
+        if (!act && kAdj.length >= 2 && kU.hp <= 12) { let best = null, bs = -1; for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) { const sq = { x: kU.x + dx, y: kU.y + dy }; if (sim.can(side, { type: 'skill', slot: 2, x: sq.x, y: sq.y })) continue; const sc = Math.min.apply(null, foes.map(e => D(e, sq)).concat([9])) * 2 + (side === 'w' ? -sq.y : sq.y) * 0.1; if (sc > bs) { bs = sc; best = sq; } } if (best) act = cast(2, { x: best.x, y: best.y }); }
+      } else if (rid === 'cleric') {
+        const missing = e => e.maxhp - e.hp, pool = mine.concat(myTowers), poolMend = R.skills[0].noTowers ? mine : pool, poolWard = R.skills[2].noTowers ? mine : pool, inR = e => (e.kind ? gapT(e, caster) : D(e, caster)) <= 5;
+        const miss = pool.reduce((t, e) => t + Math.max(0, missing(e)), 0); if (miss >= (hard ? 10 : 14)) act = cast(4);
+        if (!act) { const tgt = poolMend.filter(e => inR(e) && missing(e) >= 3).sort((a, b) => missing(b) - missing(a))[0]; if (tgt) act = cast(1, { target: tgt.id }); }
+        if (!act) { const hot = poolWard.filter(e => inR(e) && (e.kind ? foes.some(f => gapT(e, f) <= 3) : cost(e.t) >= 4 && foes.some(f => D(f, e) <= 1))).sort((a, b) => (b.kind ? 1 : 0) - (a.kind ? 1 : 0))[0]; if (hot) act = cast(3, { target: hot.id }); }
+        if (!act && mine.filter(u => D(u, caster) <= 2).length >= 3 && foes.some(e => D(e, caster) <= 5)) act = cast(2);
+      } else if (rid === 'warden') {
+        const hurtT = myTowers.filter(t => gapT(t, caster) <= 5 && t.maxhp - t.hp >= 4).sort((a, b) => (b.maxhp - b.hp) - (a.maxhp - a.hp))[0];
+        const sieged = myTowers.filter(t => foes.filter(f => gapT(t, f) <= 2 && !f.fixed).length >= 2 || (t.kind === 'fortress' && t.hp < t.maxhp * 0.6 && foes.some(f => gapT(t, f) <= 3)));
+        if (sieged.length) act = cast(4);
+        if (!act && hurtT) act = cast(2, { target: hurtT.id });
+        if (!act) { const tank = mine.filter(u => D(u, caster) <= 5 && cost(u.t) >= 4 && foes.filter(f => D(f, u) <= 3 && !f.fixed).length >= 2).sort((a, b) => cost(b.t) - cost(a.t))[0]; if (tank) act = cast(3, { target: tank.id }); else if (kU && foes.filter(f => D(f, kU) <= 3).length >= 2) act = cast(3); }
+        if (!act) { const th = foes.filter(u => onMyHalf(u) && !u.fixed && D(u, caster) <= 8).sort((a, b) => D(a, caster) - D(b, caster))[0]; if (th) { const y0 = th.y + (side === 'w' ? -2 : 2); for (const yy of [y0, y0 + (side === 'w' ? 1 : -1), th.y + (side === 'w' ? -1 : 1)]) { const sq = { x: th.x, y: yy }; if (!sim.can(side, { type: 'skill', slot: 1, x: sq.x, y: sq.y })) { act = cast(1, { x: sq.x, y: sq.y }); break; } } } }
+      }
+      if (act) return act;
+      if (kU && R.skills.some(a => a.where === 'out') && (st.tick - (B.lastOrder || 0) >= 6)) {   // steer the King: at the nearest enemy piece, else with his army
+        const near = foes.filter(e => !e.fixed && D(e, kU) <= 7).sort((a, b) => D(a, kU) - D(b, kU))[0], cx = forward.length ? Math.round(forward.reduce((t, u) => t + u.x, 0) / forward.length) : kU.x, cy = forward.length ? Math.round(forward.reduce((t, u) => t + u.y, 0) / forward.length) : kU.y;
+        const goal = near ? { x: near.x, y: near.y } : { x: cx, y: cy }; if (!kU.goal || kU.goal.x !== goal.x || kU.goal.y !== goal.y) { B.lastOrder = st.tick; const res = sim.command(side, { type: 'kingOrder', x: goal.x, y: goal.y }); if (res.ok) return res; }
+      }
+      return null;
+    };
     B.think = (sim, side) => {
       const st = sim.st, K = sim.K; if (st.over || st.tick < B.next) return null;
       B.next = st.tick + every + (lv === 'hard' ? 0 : Math.floor(r() * 4));
+      if (K.POWERED_ROYALS && lv !== 'easy') { const rr = B.royalThink(sim, side); if (rr) return rr; }
       const mat = st.mat[side] / K.MAT_PTS, reserve = lv === 'easy' ? Math.floor(r() * 3) : lv === 'hard' ? 0 : lv === 'normal' ? Math.floor(r() * 3) : Math.floor(r() * 2), hard = lv === 'hard';
       const mine = u => u.side === side && !u.king, foe = u => u.side !== side;
       const spot = (rad, pred) => { let best = null, bc = 0; for (let x = 0; x < K.W; x++) for (let y = 0; y < K.H; y++) { const c = st.units.filter(u => pred(u) && Math.max(Math.abs(u.x - x), Math.abs(u.y - y)) <= rad).length; if (c > bc) { bc = c; best = [x, y]; } } return { best, count: bc }; };
@@ -702,7 +902,7 @@ const Royale = (() => {
         if (c === 'zug') { const sp = spot(info.r, foe); return sp.count >= (hard ? 4 : 3) ? sp.best : null; }
         if (c === 'sanct') { const q = bestCell((x, y) => { const g = st.units.filter(u => mine(u) && u.hp < u.maxhp && Math.max(Math.abs(u.x - x), Math.abs(u.y - y)) <= 1); return g.length >= 2 ? g.reduce((t, u) => t + Math.min(info.heal, u.maxhp - u.hp), 0) : 0; }); return q.score >= (hard ? 4 : 5) ? q.best : null; }
         if (c === 'skewer') {
-          const q = bestCell((x, y) => { const lo = side === 'w' ? y : y - info.len + 1, hi = side === 'w' ? y + info.len - 1 : y, g = st.units.filter(u => foe(u) && u.x === x && u.y >= lo && u.y <= hi); return g.length >= 2 ? g.reduce((t, u) => t + (u.hp <= info.dmg ? costT(u.t) : 1), 0) : 0; });
+          const q = bestCell((x, y) => { const lo = y - (info.len - 1) / 2, hi = y + (info.len - 1) / 2, g = st.units.filter(u => foe(u) && u.x === x && u.y >= lo && u.y <= hi); return g.length >= 2 ? g.reduce((t, u) => t + (u.hp <= info.dmg ? costT(u.t) : 1), 0) : 0; });
           return q.score >= (hard ? 4 : 5) ? q.best : null;
         }
         return null;
@@ -739,6 +939,6 @@ const Royale = (() => {
     };
     return B;
   }
-  return { create, replay, bot, botDeck, IMPLEMENTED, CONSTANTS: K0, DEFS, KING, MOVES_INFO: { b: 'diag', r: 'orth', q: 'all', n: 'knight', [CAMEL]: 'camel' }, CARDS, CARD_IDS, ORDERS, isPawnT, MOVE_TYPES, FOCUS_TYPES, SPELLS, DEFAULT_DECK, KN };
+  return { create, replay, bot, botDeck, botRoyal, TUNE, ROYALS, ROYAL_IDS, foresightDelay, IMPLEMENTED, CONSTANTS: K0, DEFS, KING, MOVES_INFO: { b: 'diag', r: 'orth', q: 'all', n: 'knight', [CAMEL]: 'camel' }, CARDS, CARD_IDS, ORDERS, isPawnT, MOVE_TYPES, FOCUS_TYPES, SPELLS, DEFAULT_DECK, KN };
 })();
 if (typeof module !== 'undefined') module.exports = Royale;
